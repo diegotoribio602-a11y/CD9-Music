@@ -255,14 +255,20 @@ android {
         applicationId = "com.diego.eminemmusic"
         minSdk = 24
         targetSdk = 36
-        versionCode = 11
+        versionCode = 12
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
-        buildConfigField("Boolean", "UPDATER_ENABLED", "true")
+        // Eminem Music: el actualizador de MetroList esta APAGADO a proposito.
+        // La app comprobaba los lanzamientos de MetroList en GitHub y ofrecia
+        // actualizar a MetroList, que no se puede instalar sobre Eminem Music
+        // (otro paquete y otro nombre). Nuestras versiones se entregan por
+        // enlace de Drive. No volver a ponerlo en "true" sin decidir antes
+        // adonde deben apuntar las actualizaciones de Eminem Music.
+        buildConfigField("Boolean", "UPDATER_ENABLED", "false")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
     }
 
