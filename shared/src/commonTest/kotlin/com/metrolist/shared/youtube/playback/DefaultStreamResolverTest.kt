@@ -712,10 +712,9 @@ class DefaultStreamResolverTest {
                     assertEquals("WEB_SABR__po", replacement.profileId)
                     assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
                 }
-                assertFailsWith<StreamResolveException> {
-                    resolver.resolve("probe", ContentHints(playbackClientOverrideId = "VISIONOS_0_1"))
-                }
-                assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
+                val probe = resolver.resolve("probe", ContentHints(playbackClientOverrideId = "VISIONOS_0_1"))
+                assertEquals("VISIONOS_0_1__nopo", probe.profileId)
+                assertEquals(emptySet(), extractor.lastExcludedClients)
             } finally {
                 resolver.close()
             }
@@ -951,7 +950,7 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun tokenlessVisionIsNeverSelectedIncludingSabrFirstAndRefresh() =
+    fun tokenlessVisionRemainsTheLastResortIncludingSabrFirstAndRefresh() =
         runBlocking {
             for (profile in cutoffProfiles) {
                 for (override in listOf(null, "SABR_FIRST")) {
@@ -960,9 +959,10 @@ class DefaultStreamResolverTest {
                         DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
                     try {
                         val hints = ContentHints(playbackClientOverrideId = override)
-                        assertFailsWith<StreamResolveException> { resolver.resolve("video", hints) }
-                        assertFailsWith<StreamResolveException> { resolver.refresh("video", hints) }
-                        assertTrue(profile in extractor.lastExcludedClients.orEmpty())
+                        assertEquals(profile, resolver.resolve("video", hints).profileId)
+                        assertEquals(profile, resolver.refresh("video", hints).profileId)
+                        assertFalse(profile in extractor.lastExcludedClients.orEmpty())
+                        assertTrue("WEB_REMIX__po" in extractor.lastExcludedClients.orEmpty())
                     } finally {
                         resolver.close()
                     }

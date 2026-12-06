@@ -768,8 +768,19 @@ class DefaultStreamResolver(
             } else {
                 emptySet()
             }
-        // Cut profiles (VISIONOS tokenless) stop mid-song; never select them for playback.
-        val deferredProfiles = CUTOFF_PROFILES
+        // Cut profiles (VISIONOS tokenless) stop mid-song, so they are deferred:
+        // full-length profiles are always tried first and cut profiles are only a
+        // last-resort startup fallback when nothing else is playable (excluding them
+        // entirely left some phones with no sound at all). An explicit client
+        // override is honoured as-is.
+        val deferredProfiles =
+            if (extractHints.playbackClientOverrideId == null ||
+                extractHints.playbackClientOverrideId == PlaybackClientCatalog.SABR_FIRST_ID
+            ) {
+                CUTOFF_PROFILES
+            } else {
+                emptySet()
+            }
 
         var lastSelectionFailure: StreamResolveException? = null
 
@@ -844,22 +855,39 @@ class DefaultStreamResolver(
                     sabr?.cancel()
                 }
             }
-        var preferredTimedOut = true
+        var preferredTimedOut = deferredProfiles.isNotEmpty()
         val preferredStream =
-            withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) {
-                (
-                    if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
-                        extractHints.playbackClientOverrideId == null
-                    ) {
-                        extractAutomaticAudio()
-                    } else {
-                        extractPreferred()
-                    }
-                ).also { preferredTimedOut = false }
+            if (deferredProfiles.isEmpty()) {
+                extractPreferred()
+            } else {
+                withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) {
+                    (
+                        if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
+                            extractHints.playbackClientOverrideId == null
+                        ) {
+                            extractAutomaticAudio()
+                        } else {
+                            extractPreferred()
+                        }
+                    ).also { preferredTimedOut = false }
+                }
             }
         val preferredFailure = lastSelectionFailure
         val stream =
-            preferredStream
+            (
+                preferredStream ?: if (deferredProfiles.isNotEmpty()) {
+                    // Last resort only: nothing full-length was playable, so allow the
+                    // deferred cut profiles rather than leaving the song silent.
+                    extract(
+                        excludedClients +
+                            PlaybackClientCatalog.manifests
+                                .flatMap { listOf("${it.id}__po", "${it.id}__nopo") }
+                                .filterNot { it in deferredProfiles },
+                    )
+                } else {
+                    null
+                }
+            )
                 ?: run {
                     val hlsResource =
                         resolveHlsStream(
@@ -935,12 +963,6 @@ class DefaultStreamResolver(
                 )
                 return hlsResource
             }
-        }
-        if (stream.profileId in CUTOFF_PROFILES) {
-            throw StreamResolveException(
-                reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
-                message = "No playable stream found for this track.",
-            )
         }
         if (!usesOriginalAudioTrack(stream.audioUrl, stream.sabrBootstrap?.audioFormat?.xtags)) {
             throw StreamResolveException(
