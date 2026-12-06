@@ -99,7 +99,10 @@ class DefaultStreamResolver(
         private const val DIRECT_AUDIO_TIMEOUT_MS = 10_000L
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
-        private val CUTOFF_PROFILES = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
+        // Every tokenless (__nopo) profile can be cut by YouTube after roughly a
+        // minute, not only VISIONOS: defer them all behind tokenized profiles.
+        private val CUTOFF_PROFILES =
+            PlaybackClientCatalog.manifests.map { "${it.id}__nopo" }.toSet()
     }
 
     private data class CacheKey(
@@ -768,7 +771,7 @@ class DefaultStreamResolver(
             } else {
                 emptySet()
             }
-        // Cut profiles (VISIONOS tokenless) stop mid-song, so they are deferred:
+        // Tokenless profiles stop mid-song, so they are deferred:
         // full-length profiles are always tried first and cut profiles are only a
         // last-resort startup fallback when nothing else is playable (excluding them
         // entirely left some phones with no sound at all). An explicit client

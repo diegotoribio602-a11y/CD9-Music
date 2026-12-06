@@ -42,16 +42,16 @@ class TokenlessStreamRenewalTest {
     }
 
     @Test
-    fun rejectedWebTokensKeepVisionStreamsButStillRenewOtherTokenlessProfiles() {
+    fun rejectedWebTokensStillRenewVisionAndOtherTokenlessProfiles() {
         try {
             WebPoTokenHealth.recordRejection()
-            assertFalse(TokenlessStreamRenewal.needsRenewal(tokenless))
-            assertTrue(TokenlessStreamRenewal.recoveryExclusions(tokenless, 90_000L).isEmpty())
+            assertTrue(TokenlessStreamRenewal.needsRenewal(tokenless))
+            assertTrue(tokenless.profileId in TokenlessStreamRenewal.recoveryExclusions(tokenless, 90_000L))
             val other = tokenless.copy(profileId = "ANDROID_VR_NO_AUTH__nopo")
             assertTrue(TokenlessStreamRenewal.needsRenewal(other))
             val excluded = TokenlessStreamRenewal.recoveryExclusions(other, 90_000L)
             assertTrue("ANDROID_VR_NO_AUTH__nopo" in excluded)
-            assertFalse(WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE in excluded)
+            assertTrue(WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE in excluded)
         } finally {
             WebPoTokenHealth.reset()
         }
@@ -69,8 +69,13 @@ class TokenlessStreamRenewalTest {
                     tokenAvailable,
                     TokenlessStreamRenewal.renew(tokenless, { 20_000L }, { true }, resolve = { excluded ->
                         resolutions++
-                        assertTrue(tokenless.profileId in excluded)
-                        assertTrue("VISIONOS_SABR__nopo" in excluded)
+                        if (resolutions == 1) {
+                            assertTrue(tokenless.profileId in excluded)
+                            assertTrue("VISIONOS_SABR__nopo" in excluded)
+                        } else {
+                            // Fresh-tokenless fallback resolves without exclusions.
+                            assertTrue(excluded.isEmpty())
+                        }
                         if (!tokenAvailable) error("No token path")
                         replacement
                     }, replace = {
@@ -79,7 +84,7 @@ class TokenlessStreamRenewalTest {
                         true
                     }),
                 )
-                assertEquals(1, resolutions)
+                assertEquals(if (tokenAvailable) 1 else 2, resolutions)
                 assertEquals(if (tokenAvailable) 1 else 0, replacements)
             }
         }

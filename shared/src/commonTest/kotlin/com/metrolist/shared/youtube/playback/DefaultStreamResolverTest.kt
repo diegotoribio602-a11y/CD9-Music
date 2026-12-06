@@ -13,6 +13,7 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.ClientFailureKind
 import com.metrolist.innertubex.extraction.strategy.ClientHealthScope
+import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
@@ -75,7 +76,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
 class DefaultStreamResolverTest {
-    private val cutoffProfiles = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
+    private val cutoffProfiles = PlaybackClientCatalog.manifests.map { "${it.id}__nopo" }.toSet()
     private val previousNetwork = PlaybackNetworkStateStore.current
     private val hlsMasterUrl = "https://manifest.googlevideo.com/api/manifest/hls_playlist/test/playlist/index.m3u8"
     private val hlsMasterPlaylist =
@@ -952,7 +953,7 @@ class DefaultStreamResolverTest {
     @Test
     fun tokenlessVisionRemainsTheLastResortIncludingSabrFirstAndRefresh() =
         runBlocking {
-            for (profile in cutoffProfiles) {
+            for (profile in listOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")) {
                 for (override in listOf(null, "SABR_FIRST")) {
                     val extractor = RecordingStreamExtractor(listOf("VISIONOS" to profile))
                     val resolver =

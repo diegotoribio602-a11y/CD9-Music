@@ -4,7 +4,6 @@ import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import com.metrolist.shared.youtube.playback.WebPoTokenHealth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
@@ -20,25 +19,20 @@ import kotlinx.coroutines.withTimeoutOrNull
 object TokenlessStreamRenewal {
     const val RENEW_AFTER_MEDIA_MS = 45_000L
     internal const val BACKGROUND_RENEW_AFTER_MEDIA_MS = 20_000L
-    internal const val RESOLVE_TIMEOUT_MS = 6_000L
+    internal const val RESOLVE_TIMEOUT_MS = 10_000L
     internal const val RETRY_DELAY_MS = 5_000L
-    internal const val MAX_ATTEMPTS = 3
+    internal const val MAX_ATTEMPTS = 6
 
-    // Renewing swaps to a tokenized stream; while web tokens are rejected, VISIONOS 0.1 is the stream that keeps playing.
+    // Every tokenless stream can be cut after roughly a minute, VISIONOS 0.1
+    // included (confirmed on device), so all of them need renewal.
     fun needsRenewal(resource: PlaybackResource): Boolean =
         resource.profileId.endsWith("__nopo") &&
-            !(resource.profileId == WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE && WebPoTokenHealth.tokensRejected()) &&
             resource.clientName != "local" && !resource.isLive
 
     private val tokenlessProfiles = PlaybackClientCatalog.manifests.map { "${it.id}__nopo" }.toSet()
 
-    // Keep VISIONOS 0.1 reachable while web tokens are rejected: it is then the stream that plays through.
     private fun renewalExclusions(current: PlaybackResource): Set<String> =
-        if (WebPoTokenHealth.tokensRejected()) {
-            tokenlessProfiles - WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE + current.profileId
-        } else {
-            tokenlessProfiles + current.profileId
-        }
+        tokenlessProfiles + current.profileId
 
     fun recoveryExclusions(
         resource: PlaybackResource?,
@@ -104,7 +98,26 @@ object TokenlessStreamRenewal {
                                 } catch (_: Exception) {
                                     null
                                 }
-                            tokenResource?.takeIf { it.videoId == current.videoId && !needsRenewal(it) }
+                            val tokenized =
+                                tokenResource?.takeIf { it.videoId == current.videoId && !needsRenewal(it) }
+                            if (tokenized != null) {
+                                tokenized
+                            } else {
+                                // No tokenized replacement: renew into a FRESH tokenless
+                                // stream instead of letting the current one be cut.
+                                // The new resource re-arms this renewal, chaining
+                                // renewals through the whole song.
+                                try {
+                                    withTimeoutOrNull(RESOLVE_TIMEOUT_MS) { resolve(emptySet()) }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    null
+                                }?.takeIf {
+                                    it.videoId == current.videoId &&
+                                        (it.profileId != current.profileId || it.url != current.url)
+                                }
+                            }
                         }
                     val cancellation =
                         launch {
@@ -132,7 +145,7 @@ object TokenlessStreamRenewal {
                     details = mapOf("positionMs" to positionMs().toString(), "previousProfile" to current.profileId),
                 )
             }
-            if (fresh != null && !needsRenewal(fresh) && replace(fresh)) {
+            if (fresh != null && replace(fresh)) {
                 PlaybackEventLog.info(
                     PlaybackEventKind.RECOVERY,
                     "Proactive stream renewal committed at the current position.",
