@@ -1440,13 +1440,10 @@ fun MetrolistApp(
                                             onEnter = { if (isPlayerExpandedOrExpanding) cancelFocusChange() }
                                         }.focusGroup()
                                         .graphicsLayer {
-                                            // Cache the static content as a texture during sheet motion to avoid redrawing it each frame.
-                                            compositingStrategy =
-                                                if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
-                                                    CompositingStrategy.Offscreen
-                                                } else {
-                                                    CompositingStrategy.Auto
-                                                }
+                                            // No full-screen Offscreen texture during sheet
+                                            // motion: building/redrawing it while leaving
+                                            // the player could block the main thread (ANR).
+                                            compositingStrategy = CompositingStrategy.Auto
                                             alpha =
                                                 if (isInPipMode || contentObscured) {
                                                     0f

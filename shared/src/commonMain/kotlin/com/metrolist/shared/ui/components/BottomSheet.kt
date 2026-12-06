@@ -10,6 +10,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.DraggableState
@@ -164,6 +165,16 @@ fun BottomSheet(
 
     val isOpening by remember(state) { derivedStateOf { state.progress > 0f } }
     val handlesBack by remember(state) { derivedStateOf { state.progress > 0.2f && !state.isDismissed } }
+    // Booleans only: reading raw progress in layout/semantics below
+    // invalidated layout and the accessibility tree on every animation
+    // frame while leaving the player, which could ANR with a screen
+    // reader on a modest phone.
+    val expandedVisible by remember(state) {
+        derivedStateOf { !state.isCollapsed && !state.isDismissed && expandedAlpha(state.progress) > 0f }
+    }
+    val miniVisible by remember(state) {
+        derivedStateOf { !state.isExpanded && miniPlayerAlpha(state.progress) > 0f }
+    }
     val backProgress =
         if (predictiveBack) {
             rememberSheetBackProgress(enabled = backHandlerEnabled && handlesBack) {
@@ -319,7 +330,7 @@ fun BottomSheet(
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
-                                if (!state.isCollapsed && !state.isDismissed && expandedAlpha(state.progress) > 0f) {
+                                if (expandedVisible) {
                                     placeable.placeRelative(0, 0)
                                 }
                             }
@@ -329,8 +340,11 @@ fun BottomSheet(
                             onExit = { if (state.isExpanded) cancelFocusChange() }
                         }.focusGroup()
                         .graphicsLayer {
-                            compositingStrategy =
-                                if (state.progress > 0f && state.progress < 1f) CompositingStrategy.Offscreen else fadeStrategy
+                            // No full-screen Offscreen layer during sheet
+                            // motion: redrawing it (blurred artwork and
+                            // all) every frame while collapsing could
+                            // block the main thread into an ANR.
+                            compositingStrategy = fadeStrategy
                             alpha = expandedAlpha(state.progress).coerceIn(0f, 1f)
                             if (backProgress != null) {
                                 applySheetBackTransform(backProgress.value, (state.expandedBound - state.value).toPx().coerceAtLeast(0f))
@@ -352,7 +366,7 @@ fun BottomSheet(
                     .layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints)
                         layout(placeable.width, placeable.height) {
-                            if (!state.isExpanded && miniPlayerAlpha(state.progress) > 0f) {
+                            if (miniVisible) {
                                 placeable.placeRelative(0, 0)
                             } else if (morphCollapsedContainer) {
                                 placeable.placeRelativeWithLayer(0, 0) {
@@ -362,10 +376,10 @@ fun BottomSheet(
                             }
                         }
                     }.focusProperties {
-                        onEnter = { if (state.isExpanded || miniPlayerAlpha(state.progress) <= 0f) cancelFocusChange() }
+                        onEnter = { if (!miniVisible) cancelFocusChange() }
                     }.focusGroup()
                     .semantics {
-                        if (state.isExpanded || miniPlayerAlpha(state.progress) <= 0f) hideFromAccessibility()
+                        if (!miniVisible) hideFromAccessibility()
                     }.graphicsLayer {
                         compositingStrategy = if (morphCollapsedContainer) fadeStrategy else CompositingStrategy.ModulateAlpha
                         alpha = miniPlayerAlpha(state.progress).coerceIn(0f, 1f)
@@ -541,7 +555,10 @@ class BottomSheetState(
     }
 
     fun collapseSoft() {
-        collapse(spatialSpec)
+        // Short fixed tween instead of the long spatial spring: leaving
+        // the player must finish quickly, not keep the main thread busy
+        // animating full-screen content frame after frame.
+        collapse(tween(durationMillis = 200))
     }
 
     fun expandSoft() {
