@@ -712,16 +712,17 @@ class DefaultStreamResolverTest {
                     assertEquals("WEB_SABR__po", replacement.profileId)
                     assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
                 }
-                val probe = resolver.resolve("probe", ContentHints(playbackClientOverrideId = "VISIONOS_0_1"))
-                assertEquals("VISIONOS_0_1__nopo", probe.profileId)
-                assertEquals(emptySet(), extractor.lastExcludedClients)
+                assertFailsWith<StreamResolveException> {
+                    resolver.resolve("probe", ContentHints(playbackClientOverrideId = "VISIONOS_0_1"))
+                }
+                assertTrue(extractor.lastExcludedClients.orEmpty().containsAll(cutoffProfiles))
             } finally {
                 resolver.close()
             }
         }
 
     @Test
-    fun rejectedWebTokensTryTokenlessVisionFirst() =
+    fun rejectedWebTokensDoNotTryTokenlessVision() =
         runBlocking {
             val overrides = mutableListOf<String?>()
             val extractor =
@@ -737,14 +738,14 @@ class DefaultStreamResolverTest {
                 assertTrue(WebPoTokenHealth.tokensRejected())
                 overrides.clear()
                 resolver.resolve("next", ContentHints())
-                assertEquals(WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT, overrides.first())
+                assertEquals(null, overrides.first())
             } finally {
                 resolver.close()
             }
         }
 
     @Test
-    fun failedTokenlessPreferenceStillResolvesPlaybackAndDownloadAudio() =
+    fun rejectedTokensStillResolvePlaybackAndDownloadAudioWithoutTokenless() =
         runBlocking {
             WebPoTokenHealth.recordRejection()
             val attempts = mutableListOf<ContentHints>()
@@ -769,12 +770,7 @@ class DefaultStreamResolverTest {
                     resolver.resolveRemote("download", downloadHints, AudioQuality.HIGH).profileId,
                 )
                 assertEquals(
-                    listOf(
-                        hints.copy(playbackClientOverrideId = WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT),
-                        hints,
-                        downloadHints.copy(playbackClientOverrideId = WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT),
-                        downloadHints,
-                    ),
+                    listOf(hints, downloadHints),
                     attempts,
                 )
             } finally {
@@ -804,7 +800,7 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun cancellingTheTokenlessPreferenceDoesNotTryOtherClients() =
+    fun cancellingResolutionDoesNotTryTokenless() =
         runBlocking {
             WebPoTokenHealth.recordRejection()
             val started = CompletableDeferred<Unit>()
@@ -821,7 +817,7 @@ class DefaultStreamResolverTest {
                 val resolution = async { resolver.resolve("playback") }
                 started.await()
                 resolution.cancelAndJoin()
-                assertEquals(listOf(WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT), attempts.map { it.playbackClientOverrideId })
+                assertTrue(attempts.none { it.playbackClientOverrideId == WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT })
             } finally {
                 resolver.close()
                 client.close()
@@ -955,7 +951,7 @@ class DefaultStreamResolverTest {
         }
 
     @Test
-    fun tokenlessVisionRemainsTheLastResortIncludingSabrFirstAndRefresh() =
+    fun tokenlessVisionIsNeverSelectedIncludingSabrFirstAndRefresh() =
         runBlocking {
             for (profile in cutoffProfiles) {
                 for (override in listOf(null, "SABR_FIRST")) {
@@ -964,10 +960,9 @@ class DefaultStreamResolverTest {
                         DefaultStreamResolver(extractor, InnerTube(HttpClient(MockEngine { respondOk() })), networkStateFlow = null)
                     try {
                         val hints = ContentHints(playbackClientOverrideId = override)
-                        assertEquals(profile, resolver.resolve("video", hints).profileId)
-                        assertEquals(profile, resolver.refresh("video", hints).profileId)
-                        assertFalse(profile in extractor.lastExcludedClients.orEmpty())
-                        assertTrue("WEB_REMIX__po" in extractor.lastExcludedClients.orEmpty())
+                        assertFailsWith<StreamResolveException> { resolver.resolve("video", hints) }
+                        assertFailsWith<StreamResolveException> { resolver.refresh("video", hints) }
+                        assertTrue(profile in extractor.lastExcludedClients.orEmpty())
                     } finally {
                         resolver.close()
                     }

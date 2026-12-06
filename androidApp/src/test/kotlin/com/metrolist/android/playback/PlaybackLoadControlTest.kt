@@ -32,19 +32,19 @@ class PlaybackLoadControlTest {
         SinglePeriodTimeline(600_000_000, true, false, false, null, MediaItem.fromUri("https://media.example.test/audio"))
 
     @Test
-    fun audioFillsToNinetySecondsAndWaitsUntilTwentySecondsToRefill() {
+    fun audioFillsTo120SecondsAndWaitsUntil50SecondsToRefill() {
         val control = createPlaybackLoadControl()
         val audio = TrackGroup(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build())
         control.onPrepared(PlayerId.UNSET)
         control.onTracksSelected(parameters(0), TrackGroupArray(audio), arrayOf(FixedTrackSelection(audio, 0)))
         assertTrue(control.shouldContinueLoading(parameters(0)))
         assertTrue(control.shouldContinueLoading(parameters(60_000_000)))
-        assertFalse(control.shouldContinueLoading(parameters(90_000_000)))
+        assertFalse(control.shouldContinueLoading(parameters(120_000_000)))
         assertFalse(control.shouldContinueLoading(parameters(60_000_000)))
-        assertFalse(control.shouldContinueLoading(parameters(20_000_000)))
-        assertTrue(control.shouldContinueLoading(parameters(19_000_000)))
+        assertFalse(control.shouldContinueLoading(parameters(50_000_000)))
+        assertTrue(control.shouldContinueLoading(parameters(49_000_000)))
         assertTrue(control.shouldContinueLoading(parameters(60_000_000)))
-        assertFalse(control.shouldContinueLoading(parameters(90_000_000)))
+        assertFalse(control.shouldContinueLoading(parameters(120_000_000)))
         assertTrue(control.shouldContinueLoading(parameters(0)))
         control.onReleased(PlayerId.UNSET)
     }
@@ -60,14 +60,14 @@ class PlaybackLoadControlTest {
         val allocations = List(audioBudgetSegments) { allocator.allocate() }
         assertFalse(control.shouldContinueLoading(parameters(50_000_000)))
         allocations.forEach(allocator::release)
-        assertFalse(control.shouldContinueLoading(parameters(30_000_000)))
-        assertFalse(control.shouldContinueLoading(parameters(40_000_000, speed = 2f)))
-        assertTrue(control.shouldContinueLoading(parameters(39_000_000, speed = 2f)))
+        assertFalse(control.shouldContinueLoading(parameters(60_000_000)))
+        assertFalse(control.shouldContinueLoading(parameters(100_000_000, speed = 2f)))
+        assertTrue(control.shouldContinueLoading(parameters(99_000_000, speed = 2f)))
         control.onReleased(PlayerId.UNSET)
     }
 
     @Test
-    fun selectingVideoOrLocalAudioKeepsTheShortBuffer() {
+    fun selectingVideoOrLocalAudioUsesStandardBuffer() {
         for (uri in listOf("https://media.example.test/audio", "file:///audio.m4a", "metrolist://sabr/audio")) {
             val control = createPlaybackLoadControl()
             val itemTimeline = SinglePeriodTimeline(600_000_000, true, false, false, null, MediaItem.fromUri(uri))
@@ -82,9 +82,7 @@ class PlaybackLoadControlTest {
             control.onPrepared(PlayerId.UNSET)
             control.onTracksSelected(parameters(0, itemTimeline = itemTimeline), TrackGroupArray(audio, video), selections)
             assertTrue(control.shouldContinueLoading(parameters(0, itemTimeline = itemTimeline)))
-            assertFalse(control.shouldContinueLoading(parameters(20_000_000, itemTimeline = itemTimeline)))
-            assertFalse(control.shouldContinueLoading(parameters(10_000_000, itemTimeline = itemTimeline)))
-            assertTrue(control.shouldContinueLoading(parameters(9_000_000, itemTimeline = itemTimeline)))
+            assertFalse(control.shouldContinueLoading(parameters(120_000_000, itemTimeline = itemTimeline)))
             control.onReleased(PlayerId.UNSET)
         }
     }

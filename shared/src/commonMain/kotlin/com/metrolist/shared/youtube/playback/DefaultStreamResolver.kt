@@ -100,7 +100,6 @@ class DefaultStreamResolver(
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
         private val CUTOFF_PROFILES = setOf("VISIONOS_0_1__nopo", "VISIONOS_SABR__nopo")
-        private const val TOKENLESS_AUDIO_TIMEOUT_MS = 8_000L
     }
 
     private data class CacheKey(
@@ -769,14 +768,8 @@ class DefaultStreamResolver(
             } else {
                 emptySet()
             }
-        val deferredProfiles =
-            if (extractHints.playbackClientOverrideId == null ||
-                extractHints.playbackClientOverrideId == PlaybackClientCatalog.SABR_FIRST_ID
-            ) {
-                CUTOFF_PROFILES
-            } else {
-                emptySet()
-            }
+        // Cut profiles (VISIONOS tokenless) stop mid-song; never select them for playback.
+        val deferredProfiles = CUTOFF_PROFILES
 
         var lastSelectionFailure: StreamResolveException? = null
 
@@ -851,58 +844,22 @@ class DefaultStreamResolver(
                     sabr?.cancel()
                 }
             }
-        var preferredTimedOut = deferredProfiles.isNotEmpty()
-        // Prefer tokenless audio after rejected web tokens without bypassing video-capable clients.
-        val tokenlessStream =
-            if (WebPoTokenHealth.tokensRejected() && !extractHints.wantVideo && !isLive && !extractHints.sabrFirst &&
-                extractHints.playbackClientOverrideId == null &&
-                extractHints.isUploaded != true && WebPoTokenHealth.TOKENLESS_AUDIO_PROFILE !in excludedClients
-            ) {
-                try {
-                    withTimeoutOrNull(TOKENLESS_AUDIO_TIMEOUT_MS) {
-                        extract(
-                            excludedClients,
-                            extractHints.copy(playbackClientOverrideId = WebPoTokenHealth.TOKENLESS_AUDIO_CLIENT, wantVideo = false),
-                        )
-                    }
-                } catch (error: StreamResolveException) {
-                    YtLogger.w(TAG, "tokenless audio preference failed; trying the remaining clients")
-                    null
-                }.also { if (it == null) lastSelectionFailure = null }
-            } else {
-                null
-            }
-        if (tokenlessStream != null) preferredTimedOut = false
+        var preferredTimedOut = true
         val preferredStream =
-            tokenlessStream ?: if (deferredProfiles.isEmpty()) {
-                extractPreferred()
-            } else {
-                withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) {
-                    (
-                        if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
-                            extractHints.playbackClientOverrideId == null
-                        ) {
-                            extractAutomaticAudio()
-                        } else {
-                            extractPreferred()
-                        }
-                    ).also { preferredTimedOut = false }
-                }
+            withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) {
+                (
+                    if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
+                        extractHints.playbackClientOverrideId == null
+                    ) {
+                        extractAutomaticAudio()
+                    } else {
+                        extractPreferred()
+                    }
+                ).also { preferredTimedOut = false }
             }
         val preferredFailure = lastSelectionFailure
         val stream =
-            (
-                preferredStream ?: if (deferredProfiles.isNotEmpty()) {
-                    extract(
-                        excludedClients +
-                            PlaybackClientCatalog.manifests
-                                .flatMap { listOf("${it.id}__po", "${it.id}__nopo") }
-                                .filterNot { it in deferredProfiles },
-                    )
-                } else {
-                    null
-                }
-            )
+            preferredStream
                 ?: run {
                     val hlsResource =
                         resolveHlsStream(
@@ -978,6 +935,12 @@ class DefaultStreamResolver(
                 )
                 return hlsResource
             }
+        }
+        if (stream.profileId in CUTOFF_PROFILES) {
+            throw StreamResolveException(
+                reason = StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                message = "No playable stream found for this track.",
+            )
         }
         if (!usesOriginalAudioTrack(stream.audioUrl, stream.sabrBootstrap?.audioFormat?.xtags)) {
             throw StreamResolveException(

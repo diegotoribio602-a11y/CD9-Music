@@ -14,7 +14,7 @@ internal fun playbackTargetBufferBytes(hasVideo: Boolean): Int =
     if (hasVideo) {
         DefaultLoadControl.DEFAULT_VIDEO_BUFFER_SIZE_FOR_LOCAL_PLAYBACK + DefaultLoadControl.DEFAULT_AUDIO_BUFFER_SIZE
     } else {
-        2 * 1024 * 1024
+        8 * 1024 * 1024
     }
 
 internal fun createPlaybackLoadControl(bufferForPlaybackMs: Int = 2_000): DefaultLoadControl = PlaybackLoadControl(bufferForPlaybackMs)
@@ -23,10 +23,10 @@ private class PlaybackLoadControl(
     bufferForPlaybackMs: Int,
 ) : DefaultLoadControl(
         DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
-        10_000,
-        10_000,
-        20_000,
-        20_000,
+        50_000,
+        50_000,
+        120_000,
+        120_000,
         bufferForPlaybackMs,
         bufferForPlaybackMs,
         5_000,
@@ -72,11 +72,11 @@ private class PlaybackLoadControl(
         val byteBudgetReached = getAllocator(parameters.playerId).totalBytesAllocated >= playbackTargetBufferBytes(false)
         val refillDurationUs =
             Util
-                .getMediaDurationForPlayoutDuration(20_000_000L, parameters.playbackSpeed.coerceAtLeast(1f))
-                .coerceAtMost(90_000_000L)
+                .getMediaDurationForPlayoutDuration(50_000_000L, parameters.playbackSpeed.coerceAtLeast(1f))
+                .coerceAtMost(120_000_000L)
         loadingAudioBurst =
             when {
-                byteBudgetReached || parameters.bufferedDurationUs >= 90_000_000L -> false
+                byteBudgetReached || parameters.bufferedDurationUs >= 120_000_000L -> false
                 parameters.bufferedDurationUs < refillDurationUs -> true
                 else -> loadingAudioBurst
             }
