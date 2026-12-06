@@ -3,18 +3,20 @@ package com.metrolist.shared.playback
 import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.sabr.ExperimentalSabrApi
-import com.metrolist.innertubex.sabr.SabrAudioStream
 import com.metrolist.innertubex.sabr.SabrChunk
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import com.metrolist.shared.youtube.playback.sabrAudioPlaybackChunks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 @OptIn(ExperimentalSabrApi::class)
 suspend fun downloadSabrAudio(
@@ -30,13 +32,30 @@ suspend fun downloadSabrAudio(
         renewingSabrDownload(
             resource,
             openStream = { current, positionMs ->
-                SabrAudioStream(
-                    GlobalYouTube.client,
-                    checkNotNull(current.sabrBootstrap),
+                // Use the same SABR stream wrapper as playback. The raw
+                // download stream omitted playback's no-progress allowance
+                // (the first SABR response can ask for a backoff before it
+                // supplies audio), its advancing player position, and its
+                // attestation-pending handling, so a stream that plays
+                // could still fail as a download after a few seconds.
+                val playbackPositionMs = AtomicLong(positionMs)
+                sabrAudioPlaybackChunks(
+                    httpClient = GlobalYouTube.client,
+                    bootstrap = checkNotNull(current.sabrBootstrap),
+                    playbackPositionMs = { playbackPositionMs.get() },
                     initialPlayerTimeMs = positionMs,
                     tokenSupplier = current.sabrTokenSupplier,
+                    onAttestationPending = current.onSabrAttestationPending,
                     logger = MetrolistInnerTubeLogger,
-                ).chunks()
+                ).onEach { chunk ->
+                    val startMs = chunk.startMs
+                    val durationMs = chunk.durationMs
+                    if (startMs != null && durationMs != null && startMs >= 0L && durationMs >= 0L) {
+                        playbackPositionMs.updateAndGet { currentPosition ->
+                            maxOf(currentPosition, startMs + durationMs)
+                        }
+                    }
+                }
             },
             renew = { current ->
                 val resolver =

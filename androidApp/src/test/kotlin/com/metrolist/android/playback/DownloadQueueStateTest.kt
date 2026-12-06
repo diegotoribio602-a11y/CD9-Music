@@ -243,7 +243,11 @@ class DownloadQueueStateTest {
     fun failedDirectDownloadRetriesWithSabrBeforeDirectFallbacks() =
         runTest {
             val attempted = mutableListOf<Boolean>()
-            downloadWithResourceRefresh(resolve = { refresh -> ContentHints().forAudioDownload(preferSabr = refresh) }) { hints ->
+            downloadWithResourceRefresh(
+                resolve = { attempt ->
+                    ContentHints().forAudioDownload(preferSabr = attempt.preferSabr, allowSabr = attempt.allowSabr)
+                },
+            ) { hints ->
                 attempted += hints.sabrFirst
                 if (!hints.sabrFirst) throw DownloadTransferException(IOException("Tokenless direct stream cut off"))
                 assertTrue(hints.allowSabr)
@@ -251,6 +255,40 @@ class DownloadQueueStateTest {
             }
             assertEquals(listOf(false, true), attempted)
         }
+
+    @Test
+    fun failedSabrDownloadFallsBackToDirectOnlyExcludingFailedProfiles() =
+        runTest {
+            val attempts = mutableListOf<DownloadResourceAttempt>()
+            val profiles = listOf("WEB_REMIX__po", "WEB_SABR__po", "VISIONOS_0_1__nopo")
+            downloadWithResourceRefresh(
+                resolve = { attempt ->
+                    attempts += attempt
+                    profiles[attempts.lastIndex]
+                },
+                profileId = { it },
+            ) { profile ->
+                if (profile != "VISIONOS_0_1__nopo") {
+                    throw DownloadTransferException(IOException("stream rejected"))
+                }
+            }
+
+            assertEquals(3, attempts.size)
+            assertEquals(listOf(false, true, false), attempts.map { it.preferSabr })
+            assertEquals(listOf(true, true, false), attempts.map { it.allowSabr })
+            assertEquals(emptySet<String>(), attempts[0].excludedProfiles)
+            assertEquals(setOf("WEB_REMIX__po"), attempts[1].excludedProfiles)
+            assertEquals(setOf("WEB_REMIX__po", "WEB_SABR__po"), attempts[2].excludedProfiles)
+        }
+
+    @Test
+    fun directDownloadRangesRespectTheExtractorChunkSize() {
+        val resource = PlaybackResource("video", "https://example.test/audio", emptyMap(), null, null)
+        assertEquals(256L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 256L * 1024L)))
+        assertEquals(1024L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 8L * 1024L * 1024L)))
+        assertEquals(1024L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 0L)))
+        assertEquals(64L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 1L)))
+    }
 
     @Test
     fun incompleteAudioHasAnActionableFailureCode() {
@@ -286,9 +324,9 @@ class DownloadQueueStateTest {
             val transferred = mutableListOf<PlaybackResource>()
 
             downloadWithResourceRefresh(
-                resolve = { refresh ->
-                    refreshes += refresh
-                    if (refresh) direct else cachedSabr
+                resolve = { attempt ->
+                    refreshes += attempt.refresh
+                    if (attempt.refresh) direct else cachedSabr
                 },
             ) { resource ->
                 requireDownloadableAudioResource(resource)
@@ -327,15 +365,15 @@ class DownloadQueueStateTest {
         }
 
     @Test
-    fun failedDownloadRefreshesTheResourceOnce() =
+    fun failedDownloadRefreshesTheResource() =
         runTest {
             val refreshRequests = mutableListOf<Boolean>()
             val downloadedResources = mutableListOf<String>()
 
             downloadWithResourceRefresh(
-                resolve = { refresh ->
-                    refreshRequests += refresh
-                    if (refresh) "fresh" else "stale"
+                resolve = { attempt ->
+                    refreshRequests += attempt.refresh
+                    if (attempt.refresh) "fresh" else "stale"
                 },
             ) { resource ->
                 if (resource == "stale") throw DownloadTransferException(IllegalStateException("expired resource"))
@@ -347,7 +385,7 @@ class DownloadQueueStateTest {
         }
 
     @Test
-    fun resourceRefreshStopsAfterTwoFailedAttempts() =
+    fun resourceRefreshStopsAfterAllStrategiesFail() =
         runTest {
             var attempts = 0
 
@@ -360,7 +398,7 @@ class DownloadQueueStateTest {
             } catch (_: DownloadTransferException) {
             }
 
-            assertEquals(2, attempts)
+            assertEquals(DOWNLOAD_RESOURCE_STRATEGIES.size, attempts)
         }
 
     @Test
@@ -448,8 +486,8 @@ class DownloadQueueStateTest {
             var caught: Exception? = null
 
             try {
-                downloadWithResourceRefresh(resolve = { refresh ->
-                    refreshes += refresh
+                downloadWithResourceRefresh(resolve = { attempt ->
+                    refreshes += attempt.refresh
                     "direct"
                 }) {
                     throw cancellation
@@ -471,8 +509,8 @@ class DownloadQueueStateTest {
 
             try {
                 downloadWithResourceRefresh(
-                    resolve = { refresh ->
-                        refreshRequests += refresh
+                    resolve = { attempt ->
+                        refreshRequests += attempt.refresh
                         "resource"
                     },
                 ) { throw failure }

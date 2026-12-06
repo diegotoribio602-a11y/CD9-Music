@@ -14,6 +14,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.system.ErrnoException
 import android.system.OsConstants
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -23,8 +26,17 @@ import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
 import com.metrolist.shared.db.MusicDatabase
+import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.download_error_generic
+import com.metrolist.shared.generated.resources.download_error_incomplete
+import com.metrolist.shared.generated.resources.download_error_network
+import com.metrolist.shared.generated.resources.download_error_storage_access
+import com.metrolist.shared.generated.resources.download_error_storage_full
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.IncompleteAudioDownloadException
+import com.metrolist.shared.playback.PlaybackFailureCategory
+import com.metrolist.shared.playback.PlaybackFailureClassifier
+import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.DownloadedPlaylists
@@ -44,6 +56,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.jetbrains.compose.resources.getString
 import timber.log.Timber
 import java.net.SocketException
 import java.net.SocketTimeoutException
@@ -250,7 +263,9 @@ class SongDownloadManager(
 
     internal fun queuedRequests(): List<DownloadRequest> = synchronized(queueLock) { readQueue() }
 
-    internal suspend fun processNext(resolve: suspend (SongItem, Boolean) -> PlaybackResource? = ::resolvePlaybackResource): Boolean =
+    internal suspend fun processNext(
+        resolve: suspend (SongItem, DownloadResourceAttempt) -> PlaybackResource? = ::resolvePlaybackResource,
+    ): Boolean =
         withContext(Dispatchers.IO) {
             queueRestored.await()
             val (request, task, previousTask) =
@@ -290,8 +305,12 @@ class SongDownloadManager(
                 showAggregateNotification(force = true)
                 transferStarted = true
                 downloadWithResourceRefresh(
-                    resolve = { refresh -> resolve(song, refresh) },
+                    resolve = { attempt -> resolve(song, attempt) },
                     isCancelled = { task.control.isCancelled },
+                    profileId = { it.profileId },
+                    onTransferFailure = { resource, error, attempt ->
+                        reportDownloadTransferFailure(song, resource, error, attempt)
+                    },
                 ) { resource ->
                     audioCacheManager.downloadSong(
                         song = song,
@@ -319,20 +338,23 @@ class SongDownloadManager(
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                val failureCode = downloadFailureCode(e)
+                val shouldAnnounceFailure = !task.control.isCancelled
                 synchronized(queueLock) {
-                    if (!task.control.isCancelled) {
+                    if (shouldAnnounceFailure) {
                         updateRequestLocked(song.id) {
                             it.copy(
                                 state = DownloadQueueState.FAILED,
                                 updatedAt = System.currentTimeMillis(),
                                 attemptCount = it.attemptCount + 1,
-                                lastError = downloadFailureCode(e).name,
+                                lastError = failureCode.name,
                             )
                         }
                     }
                     showAggregateNotification(force = true)
                     Timber.tag(TAG).w(e, "download failed songId=%s", song.id)
                 }
+                if (shouldAnnounceFailure) announceDownloadFailure(song, failureCode)
             } finally {
                 val removeCancelledDownload =
                     synchronized(queueLock) {
@@ -476,12 +498,113 @@ class SongDownloadManager(
 
     private suspend fun resolvePlaybackResource(
         song: SongItem,
-        refresh: Boolean,
+        attempt: DownloadResourceAttempt,
     ): PlaybackResource? {
         val resolver = GlobalYouTubeRepository.streamResolver ?: return null
-        val hints = song.toContentHints().forAudioDownload(preferSabr = refresh)
+        val hints =
+            song.toContentHints().forAudioDownload(
+                preferSabr = attempt.preferSabr,
+                allowSabr = attempt.allowSabr,
+            )
         val quality = playbackAudioQuality()
-        return resolver.resolveRemote(song.id, hints, quality, sourceSong = song, refresh = refresh)
+        return resolver.resolveRemote(
+            song.id,
+            hints,
+            quality,
+            sourceSong = song,
+            refresh = attempt.refresh,
+            excludedProfiles = attempt.excludedProfiles,
+        )
+    }
+
+    /**
+     * A download transfer can prove that a resolved stream is dead even
+     * though extraction succeeded. Mirror playback recovery for the failures
+     * that mean "this profile/token was rejected": recording them lets the
+     * resolver invalidate attestation and skip that profile on the next
+     * download strategy instead of resolving the same dead stream again.
+     * Storage and incomplete-file failures are download-specific, so they are
+     * not reported as playback failures.
+     */
+    private suspend fun reportDownloadTransferFailure(
+        song: SongItem,
+        resource: PlaybackResource,
+        error: Exception,
+        attempt: DownloadResourceAttempt,
+    ) {
+        val category = PlaybackFailureClassifier.fromThrowable(error)
+        if (category != PlaybackFailureCategory.CDN_FORBIDDEN &&
+            category != PlaybackFailureCategory.TOKEN &&
+            category != PlaybackFailureCategory.SABR_ATTESTATION
+        ) {
+            return
+        }
+        val resolver = GlobalYouTubeRepository.streamResolver ?: return
+        try {
+            resolver.reportPlaybackFailure(
+                videoId = song.id,
+                clientName = resource.clientName,
+                responseCode = error.findPlaybackHttpStatusCode(),
+                profileId = resource.profileId,
+                hints =
+                    song.toContentHints().forAudioDownload(
+                        preferSabr = attempt.preferSabr,
+                        allowSabr = attempt.allowSabr,
+                    ),
+                category = category,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (reportError: Exception) {
+            Timber.tag(TAG).w(reportError, "could not record download stream failure songId=%s", song.id)
+        }
+    }
+
+    /**
+     * The queue already records FAILED and the completion notification shows
+     * counts, but neither tells a screen-reader user in the player that this
+     * song did not save. Announce the failure plainly, with the song title,
+     * whichever entry point started the download.
+     */
+    private suspend fun announceDownloadFailure(
+        song: SongItem,
+        failureCode: DownloadFailureCode,
+    ) {
+        try {
+            val reason =
+                getString(
+                    when (failureCode) {
+                        DownloadFailureCode.STORAGE_FULL -> Res.string.download_error_storage_full
+                        DownloadFailureCode.STORAGE_ACCESS -> Res.string.download_error_storage_access
+                        DownloadFailureCode.NETWORK -> Res.string.download_error_network
+                        DownloadFailureCode.INCOMPLETE -> Res.string.download_error_incomplete
+                        DownloadFailureCode.OTHER -> Res.string.download_error_generic
+                    },
+                )
+            val title = song.title.trim()
+            val message =
+                if (title.isBlank()) {
+                    "No se pudo descargar la canción. $reason"
+                } else {
+                    "No se pudo descargar «$title». $reason"
+                }
+            withContext(Dispatchers.Main) {
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                val accessibilityManager =
+                    context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                if (accessibilityManager?.isEnabled == true) {
+                    val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT)
+                    event.className = SongDownloadManager::class.java.name
+                    event.packageName = context.packageName
+                    event.text.add(message)
+                    accessibilityManager.sendAccessibilityEvent(event)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "could not announce download failure songId=%s", song.id)
+        }
     }
 
     internal fun aggregateNotification(): Notification {
@@ -634,26 +757,66 @@ class SongDownloadManager(
     }
 }
 
-internal fun ContentHints.forAudioDownload(preferSabr: Boolean = false): ContentHints =
+internal fun ContentHints.forAudioDownload(
+    preferSabr: Boolean = false,
+    allowSabr: Boolean = true,
+): ContentHints =
     copy(wantVideo = false, playbackClientOverrideId = null, sabrFirst = preferSabr)
-        .withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true)
+        .withStreamCapabilities(allowHls = false, allowSabr = allowSabr, allowBoundedRange = true)
+
+/**
+ * One genuinely different way to resolve a downloadable stream.
+ *
+ * Extraction succeeding does not prove the media URL works: a direct URL can
+ * be rejected by the CDN (missing/rejected poToken) and a SABR stream can be
+ * rejected for attestation. The old two-attempt loop only tried
+ * "automatic, then SABR-first" and never told the resolver which profile had
+ * just failed, so the second attempt could resolve the same dead profile and
+ * the download gave up after a few seconds. These strategies cover both
+ * transports and exclude every profile whose transfer already failed:
+ *
+ * 1. Automatic (direct preferred, SABR allowed), possibly cached.
+ * 2. Fresh SABR-first, excluding the failed profile.
+ * 3. Fresh direct-only (SABR disallowed), excluding failed profiles. This is
+ *    the missing fallback when SABR itself is what fails.
+ * 4. Fresh SABR-first again, excluding all failed profiles, so another SABR
+ *    client/profile gets its chance.
+ */
+internal data class DownloadResourceAttempt(
+    val refresh: Boolean,
+    val preferSabr: Boolean,
+    val allowSabr: Boolean,
+    val excludedProfiles: Set<String> = emptySet(),
+)
+
+internal val DOWNLOAD_RESOURCE_STRATEGIES =
+    listOf(
+        DownloadResourceAttempt(refresh = false, preferSabr = false, allowSabr = true),
+        DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true),
+        DownloadResourceAttempt(refresh = true, preferSabr = false, allowSabr = false),
+        DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true),
+    )
 
 internal suspend fun <T : Any> downloadWithResourceRefresh(
-    resolve: suspend (refresh: Boolean) -> T?,
+    resolve: suspend (DownloadResourceAttempt) -> T?,
     isCancelled: () -> Boolean = { false },
+    profileId: (T) -> String? = { null },
+    onTransferFailure: suspend (T, Exception, DownloadResourceAttempt) -> Unit = { _, _, _ -> },
     download: suspend (T) -> Unit,
 ) {
     var lastFailure: Exception? = null
-    repeat(DOWNLOAD_RESOURCE_ATTEMPTS) { attempt ->
+    val failedProfiles = mutableSetOf<String>()
+    for (strategy in DOWNLOAD_RESOURCE_STRATEGIES) {
+        val attempt = strategy.copy(excludedProfiles = failedProfiles.toSet())
         val resource =
             try {
-                requireNotNull(resolve(attempt > 0)) { "No playback resource available" }
+                requireNotNull(resolve(attempt)) { "No playback resource available" }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (isCancelled()) throw e
                 lastFailure = e
-                return@repeat
+                continue
             }
         try {
             download(resource)
@@ -663,14 +826,16 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
         } catch (e: Exception) {
             if (isCancelled() || e !is DownloadTransferException) throw e
             lastFailure = e
+            profileId(resource)
+                ?.takeIf { it.isNotBlank() && it != "unknown" && it != "cached-audio" }
+                ?.let(failedProfiles::add)
+            onTransferFailure(resource, e, attempt)
         }
     }
     throw checkNotNull(lastFailure)
 }
 
 internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
-
-private const val DOWNLOAD_RESOURCE_ATTEMPTS = 2
 
 internal fun pendingPlaylistDownloads(
     songs: List<SongItem>,

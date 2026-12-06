@@ -34,6 +34,7 @@ import com.metrolist.shared.generated.resources.unknown_artist
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.network.sharedOkHttpClient
+import com.metrolist.shared.playback.PlaybackHttpStatusCarrier
 import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
@@ -157,6 +158,36 @@ internal fun requireDownloadableAudioResource(resource: PlaybackResource) {
         throw DownloadTransferException(IllegalArgumentException("Resolved audio is not a downloadable file"))
     }
 }
+
+/**
+ * Keeps the HTTP status on direct-download failures. Without it a CDN 403
+ * was just IllegalStateException("HTTP 403"), so neither the failure
+ * classifier nor playback-style recovery could tell a rejected stream from
+ * any other error.
+ */
+internal class DownloadHttpStatusException(
+    override val playbackHttpStatusCode: Int,
+) : IOException("Audio download returned HTTP $playbackHttpStatusCode"),
+    PlaybackHttpStatusCarrier
+
+/**
+ * The range size a direct download may request.
+ *
+ * Playback and the shared range downloader cap requests at the size the
+ * extractor asked for (at most 1 MiB): bounded-range streams are only
+ * guaranteed to answer ranges up to that size. The Android download used to
+ * force at least 1 MiB and had no upper cap, so it could ask for ranges the
+ * CDN rejects even though the same stream plays fine.
+ */
+internal fun downloadRangeChunkSizeBytes(resource: PlaybackResource): Long =
+    if (resource.rangeChunkSizeBytes <= 0L) {
+        MAX_RANGE_CHUNK_BYTES
+    } else {
+        resource.rangeChunkSizeBytes.coerceIn(MIN_RANGE_CHUNK_BYTES, MAX_RANGE_CHUNK_BYTES)
+    }
+
+private const val MIN_RANGE_CHUNK_BYTES = 64L * 1024L
+private const val MAX_RANGE_CHUNK_BYTES = 1024L * 1024L
 
 internal suspend fun <T> withSabrDownloadControl(
     control: AudioDownloadControl?,
@@ -880,7 +911,10 @@ class AudioCacheManager(
             if (kind == KIND_DOWNLOAD) {
                 val url = existing.thumbnailUrl ?: song.thumbnail
                 if (url != existing.thumbnailUrl) database.dao().upsert(existing.copy(thumbnailUrl = url))
-                downloadedArtwork.retain(url)
+                // Artwork is a side effect; it must not fail a download
+                // that is already saved.
+                runCatching { downloadedArtwork.retain(url) }
+                    .onFailure { Timber.tag(TAG).w(it, "could not retain downloaded artwork songId=%s", song.id) }
             }
             return
         }
@@ -939,8 +973,10 @@ class AudioCacheManager(
                                         null
                                     }
                                 },
-                                single = { downloadSingleStream(resource, tempFile, control, onProgress, maxBytes) },
-                                onRangeFailure = { Timber.tag(TAG).w(it, "range download failed, falling back to single stream") },
+                                single = { downloadDirectFallback(resource, tempFile, control, onProgress, maxBytes) },
+                                onRangeFailure = {
+                                    Timber.tag(TAG).w(it, "parallel range download failed, falling back to sequential ranges")
+                                },
                             )
                         }
 
@@ -1042,9 +1078,14 @@ class AudioCacheManager(
                 } else {
                     publish()
                 } ?: return
-            scanIfShared(storedPath, storedMimeType, kind, song)
+            // The audio is published and committed at this point. Scanning
+            // and artwork are side effects and must not turn a saved
+            // download into a reported failure.
+            runCatching { scanIfShared(storedPath, storedMimeType, kind, song) }
+                .onFailure { Timber.tag(TAG).w(it, "could not scan stored audio songId=%s", song.id) }
             if (kind == KIND_DOWNLOAD) {
-                downloadedArtwork.retain(song.thumbnail)
+                runCatching { downloadedArtwork.retain(song.thumbnail) }
+                    .onFailure { Timber.tag(TAG).w(it, "could not retain downloaded artwork songId=%s", song.id) }
             } else if (Settings.shared.maxImageCacheSize > 0) {
                 song.thumbnail?.let { url ->
                     context.imageLoader.execute(
@@ -1091,6 +1132,11 @@ class AudioCacheManager(
     ): Request {
         val builder = Request.Builder().url(resource.url)
         resource.headers.forEach { (name, value) -> builder.header(name, value) }
+        // Same media headers playback sends. Without Accept-Encoding:
+        // identity, OkHttp advertises gzip and a range answer can come back
+        // transformed, which breaks the exact Content-Range checks below.
+        builder.header("Accept", "*/*")
+        builder.header("Accept-Encoding", "identity")
         if (range != null) builder.header("Range", range)
         return builder.build()
     }
@@ -1118,7 +1164,7 @@ class AudioCacheManager(
         }
         val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
         return withCancellableAudioCall(client.newCall(buildRequest(resource, boundedRange)), control) { response ->
-            if (!response.isSuccessful) error("HTTP ${response.code}")
+            if (!response.isSuccessful) throw DownloadHttpStatusException(response.code)
             val body = response.body
             val totalBytes = contentLength ?: body.contentLength().takeIf { it > 0L }
             if (response.code == 206) {
@@ -1179,12 +1225,7 @@ class AudioCacheManager(
         if (totalBytes <= 0L) return null
         validateDownloadSize(tempFile, totalBytes)
 
-        val chunkSize =
-            if (resource.useRangeChunks) {
-                resource.rangeChunkSizeBytes.coerceAtLeast(1L)
-            } else {
-                resource.rangeChunkSizeBytes.coerceAtLeast(MIN_RANGE_CHUNK_BYTES)
-            }
+        val chunkSize = downloadRangeChunkSizeBytes(resource)
         val chunkCount = (totalBytes + chunkSize - 1) / chunkSize
         if (chunkCount <= 1) return null
 
@@ -1222,6 +1263,128 @@ class AudioCacheManager(
         }
         onProgress(totalBytes, totalBytes)
         return mimeType[0] ?: resource.mimeType?.substringBefore(';') ?: "application/octet-stream"
+    }
+
+    /**
+     * Fallback after parallel ranges: ask for the file sequentially in
+     * bounded ranges, the way playback demand-reads a direct stream, before
+     * giving up on this resource. A whole-file request is only a last resort
+     * for streams that do not require bounded ranges; for bounded streams it
+     * is exactly the request the CDN rejects.
+     */
+    private suspend fun downloadDirectFallback(
+        resource: PlaybackResource,
+        tempFile: File,
+        control: AudioDownloadControl?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        maxBytes: Long,
+    ): String {
+        val sequentialFailure =
+            try {
+                downloadSequentialRanges(resource, tempFile, control, onProgress, maxBytes)?.let { return it }
+                null
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (control?.isCancelled == true) throw error
+                Timber.tag(TAG).w(error, "sequential range download failed videoId=%s", resource.videoId)
+                error
+            }
+        if (resource.requireBoundedRange && sequentialFailure != null) throw sequentialFailure
+        return downloadSingleStream(resource, tempFile, control, onProgress, maxBytes)
+    }
+
+    @SuppressLint("UsableSpace")
+    private suspend fun downloadSequentialRanges(
+        resource: PlaybackResource,
+        tempFile: File,
+        control: AudioDownloadControl?,
+        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+        maxBytes: Long,
+    ): String? {
+        val probe = if (resource.contentLengthBytes == null) probeRange(resource, control) else null
+        val totalBytes = resource.contentLengthBytes ?: probe?.totalBytes ?: return null
+        if (totalBytes <= 0L) return null
+        check(totalBytes <= maxBytes) { "Audio exceeds cache budget" }
+        validateDownloadSize(tempFile, totalBytes)
+
+        val maxChunkBytes = downloadRangeChunkSizeBytes(resource)
+        var nextChunkBytes = minOf(MIN_RANGE_CHUNK_BYTES, maxChunkBytes)
+        var downloadedBytes = 0L
+        var lastProgressBytes = 0L
+        var mimeType = probe?.mimeType
+        val spaceBudget = DownloadSpaceBudget(MIN_FREE_SPACE_BYTES) { tempFile.parentFile?.usableSpace ?: 0L }
+        tempFile.outputStream().use { output ->
+            while (downloadedBytes < totalBytes) {
+                currentCoroutineContext().ensureActive()
+                control?.awaitIfPaused()
+                check(control?.isCancelled != true) { "Download cancelled" }
+                val start = downloadedBytes
+                val end = minOf(start + nextChunkBytes - 1L, totalBytes - 1L)
+                val expectedBytes = end - start + 1L
+                var attempts = 0
+                while (true) {
+                    attempts++
+                    try {
+                        val (bytes, type) =
+                            withCancellableAudioCall(
+                                client.newCall(buildRequest(resource, "bytes=$start-$end")),
+                                control,
+                            ) { response ->
+                                if (response.code != 206) throw DownloadHttpStatusException(response.code)
+                                val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
+                                val rangeMatch = CONTENT_RANGE.matchEntire(contentRange) ?: error("Invalid Content-Range")
+                                check(rangeMatch.groupValues[1].toLong() == start)
+                                check(rangeMatch.groupValues[2].toLong() == end)
+                                check(rangeMatch.groupValues[3].toLong() == totalBytes)
+                                val body = response.body
+                                check(body.contentLength().let { it < 0L || it <= expectedBytes }) {
+                                    "Range response exceeded requested size"
+                                }
+                                val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                                val chunk = java.io.ByteArrayOutputStream(expectedBytes.toInt())
+                                body.byteStream().use { input ->
+                                    while (true) {
+                                        currentCoroutineContext().ensureActive()
+                                        control?.awaitIfPaused()
+                                        check(control?.isCancelled != true) { "Download cancelled" }
+                                        val read = input.read(buffer)
+                                        if (read == -1) break
+                                        check(chunk.size() + read <= expectedBytes) {
+                                            "Range response exceeded requested size"
+                                        }
+                                        chunk.write(buffer, 0, read)
+                                    }
+                                }
+                                check(chunk.size().toLong() == expectedBytes) { "Incomplete range response" }
+                                chunk.toByteArray() to body.contentType()?.toString()?.substringBefore(';')
+                            }
+                        spaceBudget.beforeWrite(bytes.size)
+                        output.write(bytes)
+                        if (mimeType == null) mimeType = type
+                        break
+                    } catch (error: IOException) {
+                        currentCoroutineContext().ensureActive()
+                        if (error is DownloadHttpStatusException || control?.isCancelled == true ||
+                            attempts >= MAX_RANGE_ATTEMPTS || error is ProtocolException ||
+                            error is SSLHandshakeException || error is SSLPeerUnverifiedException ||
+                            (error is InterruptedIOException && error !is SocketTimeoutException)
+                        ) {
+                            throw error
+                        }
+                    }
+                }
+                downloadedBytes = end + 1L
+                nextChunkBytes = minOf(maxChunkBytes, nextChunkBytes * 2L)
+                if (downloadedBytes - lastProgressBytes >= PROGRESS_STEP_BYTES || downloadedBytes == totalBytes) {
+                    lastProgressBytes = downloadedBytes
+                    onProgress(downloadedBytes, totalBytes)
+                }
+            }
+        }
+        check(downloadedBytes == totalBytes) { "Incomplete audio response" }
+        return mimeType ?: resource.mimeType?.substringBefore(';') ?: "application/octet-stream"
     }
 
     private suspend fun probeRange(
@@ -1269,7 +1432,7 @@ class AudioCacheManager(
             try {
                 return withCancellableAudioCall(client.newCall(buildRequest(resource, "bytes=$start-$end")), control) { response ->
                     transportFailure = false
-                    if (response.code != 206) error("HTTP ${response.code}")
+                    if (response.code != 206) throw DownloadHttpStatusException(response.code)
                     val body = response.body
                     val expectedBytes = end - start + 1
                     val contentRange = response.header("Content-Range") ?: error("Missing Content-Range")
@@ -1672,7 +1835,6 @@ class AudioCacheManager(
 
         private const val SHARED_DOWNLOAD_RELATIVE_DIR = "Metrolist/Downloads"
         private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
-        private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
         private const val PARALLEL_RANGE_DOWNLOADS = 4
         private const val MAX_RANGE_ATTEMPTS = 3
         private const val PROGRESS_STEP_BYTES = 256 * 1024L
