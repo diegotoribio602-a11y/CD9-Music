@@ -22,6 +22,7 @@ import com.russhwolf.settings.Settings as KmpSettings
 private const val LEGACY_MIGRATION_VERSION_KEY = "settingsMigrationVersion"
 private const val LEGACY_VALUE_MIGRATION_VERSION = 2
 private const val LEGACY_MIGRATION_VERSION = 14
+private const val EMINEM_PLAYBACK_SAFETY_MIGRATION_KEY = "eminemPlaybackSafetyMigrationV1"
 
 private val localeSettingKeys = setOf("appLanguage", "contentLanguage", "contentCountry")
 
@@ -315,6 +316,7 @@ private val floatKeys =
     )
 
 internal fun migrateLegacySettings(settings: KmpSettings) {
+    migrateEminemPlaybackSafetyDefaults(settings)
     // Earlier migrations could mark the store complete with legacy enum names still present.
     enumTypes.keys.forEach { key ->
         val raw = settings.readStringOrNull(key) ?: return@forEach
@@ -406,6 +408,21 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
     settings.remove("similarContent")
     removedLegacyKeys.forEach(settings::remove)
     settings.putInt(LEGACY_MIGRATION_VERSION_KEY, LEGACY_MIGRATION_VERSION)
+}
+
+/**
+ * One-time Eminem Music safety migration for installs created before 2.1.5.
+ *
+ * Older defaults could leave playback stopped after a stream failure and stop
+ * active music when the app was removed from Recents. Apply the safer values
+ * once, including when the old defaults were already stored, then respect any
+ * later choice Diego makes in Settings.
+ */
+private fun migrateEminemPlaybackSafetyDefaults(settings: KmpSettings) {
+    if (settings.readBooleanOrNull(EMINEM_PLAYBACK_SAFETY_MIGRATION_KEY) == true) return
+    settings.putBoolean("autoSkipNextOnError", true)
+    settings.putBoolean("stopMusicOnTaskClear", false)
+    settings.putBoolean(EMINEM_PLAYBACK_SAFETY_MIGRATION_KEY, true)
 }
 
 internal fun combinedAnimatedArtworkCacheLimit(

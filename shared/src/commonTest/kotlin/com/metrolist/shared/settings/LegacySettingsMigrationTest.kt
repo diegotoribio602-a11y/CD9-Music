@@ -722,6 +722,27 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
+    fun eminemPlaybackSafetyDefaultsMigrateOnceAndThenRespectUserChoices() {
+        val backing =
+            MapSettings(
+                "settingsMigrationVersion" to 14,
+                "autoSkipNextOnError" to false,
+                "stopMusicOnTaskClear" to true,
+            )
+
+        val migrated = Settings(backing)
+        assertTrue(migrated.autoSkipNextOnError)
+        assertFalse(migrated.stopMusicOnTaskClear)
+        assertTrue(backing.getBoolean("eminemPlaybackSafetyMigrationV1", false))
+
+        migrated.autoSkipNextOnError = false
+        migrated.stopMusicOnTaskClear = true
+        val restored = Settings(backing)
+        assertFalse(restored.autoSkipNextOnError)
+        assertTrue(restored.stopMusicOnTaskClear)
+    }
+
+    @Test
     fun retiredProxyValuesAreRemovedInsteadOfMigrated() {
         val backing =
             MapSettings(

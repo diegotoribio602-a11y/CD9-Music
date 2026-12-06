@@ -446,11 +446,11 @@ class Settings(
     var skipSilence by preference(false)
     var skipSilenceInstant by preference(false)
     var keepPausedOnSongChange by preference(KeepPausedOnSongChangeKey, false)
-    var autoSkipNextOnError by preference(false)
+    var autoSkipNextOnError by preference(true)
     var seekExtraSeconds by preference(false)
     var seekDurationSeconds by preference(SeekDurationSecondsKey, 10)
     var pauseOnMute by preference(PauseOnMuteKey, false)
-    var stopMusicOnTaskClear by preference(true)
+    var stopMusicOnTaskClear by preference(false)
     var githubNTransformEnabled by preference(GitHubNTransformEnabledKey, false)
     var githubNTransformConfigUrl by preference(
         GitHubNTransformConfigUrlKey,

@@ -59,7 +59,6 @@ import com.metrolist.shared.generated.resources.less_than_one_minute
 import com.metrolist.shared.generated.resources.minutes
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.mute
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_description
 import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.unmute
@@ -323,8 +322,9 @@ internal fun shouldShowVideoButton(
 
 @Composable
 internal fun sleepTimerContentDescription(state: SleepTimerState): String {
-    if (state.isActive && state.stopAfterCurrentSong) return stringResource(Res.string.sleep_timer_end_current_song_description)
-    val remainingMs = state.remainingMs?.takeIf { state.isActive } ?: return stringResource(Res.string.sleep_timer)
+    if (!state.isActive) return "Temporizador de apagado, desactivado"
+    if (state.stopAfterCurrentSong) return stringResource(Res.string.sleep_timer_end_current_song_description)
+    val remainingMs = state.remainingMs ?: return "Temporizador de apagado, activado"
     val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
     val hours = totalMinutes / 60L
     val minutes = totalMinutes % 60L

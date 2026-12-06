@@ -83,6 +83,41 @@ class PlayerPreparationTest {
     }
 
     @Test
+    fun playbackFailureAnnouncementsUsePlainSpanishReasons() {
+        assertEquals(
+            "No hay conexión y esa canción no está descargada.",
+            playbackFailureReasonSpanish(PlaybackFailureCategory.UNKNOWN, networkConnected = false),
+        )
+        assertEquals(
+            "YouTube rechazó o caducó el enlace de audio.",
+            playbackFailureReasonSpanish(PlaybackFailureCategory.URL_EXPIRED, networkConnected = true),
+        )
+        assertEquals(
+            "Esa canción no está disponible para reproducirse.",
+            playbackFailureReasonSpanish(PlaybackFailureCategory.UNAVAILABLE, networkConnected = true),
+        )
+        assertEquals(
+            "Hay que iniciar sesión en YouTube Music para seguir reproduciendo.",
+            playbackFailureReasonSpanish(
+                PlaybackFailureCategory.UNKNOWN,
+                networkConnected = true,
+                needsLogin = true,
+            ),
+        )
+    }
+
+    @Test
+    fun failureSkipOnlyPromisesANextSongWhenOneCanExist() {
+        assertTrue(hasLikelyNextAfterPlaybackFailure(0, 2, Player.REPEAT_MODE_OFF, false, false))
+        assertFalse(hasLikelyNextAfterPlaybackFailure(1, 2, Player.REPEAT_MODE_OFF, false, false))
+        assertTrue(hasLikelyNextAfterPlaybackFailure(1, 2, Player.REPEAT_MODE_OFF, true, false))
+        assertTrue(hasLikelyNextAfterPlaybackFailure(1, 2, Player.REPEAT_MODE_ALL, false, false))
+        assertFalse(hasLikelyNextAfterPlaybackFailure(0, 1, Player.REPEAT_MODE_ALL, false, true))
+        assertTrue(hasLikelyNextAfterPlaybackFailure(1, 2, Player.REPEAT_MODE_OFF, false, true))
+        assertFalse(hasLikelyNextAfterPlaybackFailure(0, 0, Player.REPEAT_MODE_OFF, true, true))
+    }
+
+    @Test
     fun speculativeQueueReplacementErrorsDoNotEnterActivePlaybackRecovery() {
         assertTrue(shouldReportActivePlaybackError(isSpeculativeQueueReplacement = false))
         assertFalse(shouldReportActivePlaybackError(isSpeculativeQueueReplacement = true))

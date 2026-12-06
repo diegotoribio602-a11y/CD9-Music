@@ -83,13 +83,11 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.collapse
 import com.metrolist.shared.generated.resources.expand
-import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.reset
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.sleep_timer_advanced_options
 import com.metrolist.shared.generated.resources.sleep_timer_cancel
 import com.metrolist.shared.generated.resources.sleep_timer_end_current_song
-import com.metrolist.shared.generated.resources.sleep_timer_end_of_song
 import com.metrolist.shared.generated.resources.sleep_timer_fade_out
 import com.metrolist.shared.generated.resources.sleep_timer_fade_out_enabled
 import com.metrolist.shared.generated.resources.sleep_timer_finish_current_song
@@ -148,6 +146,10 @@ fun SleepTimerDialog(
                 ) {
                     if (state.isActive) {
                         Text(
+                            "El temporizador está activado.",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        Text(
                             if (state.stopAfterCurrentSong) {
                                 stringResource(Res.string.sleep_timer_end_current_song)
                             } else {
@@ -158,6 +160,11 @@ fun SleepTimerDialog(
                         if (state.finishCurrentSong) Text(stringResource(Res.string.sleep_timer_finish_current_song))
                         if (state.fadeOut) Text(stringResource(Res.string.sleep_timer_fade_out_enabled))
                     } else {
+                        Text(
+                            "El temporizador está desactivado. Solo se activará si pulsas Activar temporizador.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                        )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -186,7 +193,7 @@ fun SleepTimerDialog(
                                 },
                                 modifier = Modifier.tvFocusHighlight(CircleShape),
                                 shapes = ButtonDefaults.shapes(),
-                            ) { Text(stringResource(Res.string.sleep_timer_end_of_song)) }
+                            ) { Text("Activar al final de la canción") }
                         }
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Surface(
@@ -310,7 +317,15 @@ fun SleepTimerDialog(
                         enabled = state.isActive || durationMs != null,
                         modifier = Modifier.tvFocusHighlight(CircleShape),
                         shapes = ButtonDefaults.shapes(),
-                    ) { Text(stringResource(if (state.isActive) Res.string.sleep_timer_cancel else Res.string.ok)) }
+                    ) {
+                        Text(
+                            if (state.isActive) {
+                                stringResource(Res.string.sleep_timer_cancel)
+                            } else {
+                                "Activar temporizador"
+                            },
+                        )
+                    }
                 }
             }
         }

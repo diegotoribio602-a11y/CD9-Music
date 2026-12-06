@@ -3,6 +3,7 @@ package com.metrolist.android.playback
 import android.app.KeyguardManager
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.database.ContentObserver
@@ -17,6 +18,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.app.NotificationChannelCompat
@@ -1154,7 +1157,33 @@ class MusicService :
         }
     }
 
-    private fun publishTerminalPlaybackError(error: Throwable?) {
+    private fun announcePlaybackMessage(message: String) {
+        PlaybackSnackbarEvents.emit(message)
+        try {
+            val accessibilityManager =
+                getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+            if (accessibilityManager?.isEnabled == true) {
+                val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT)
+                event.className = MusicService::class.java.name
+                event.packageName = packageName
+                event.text.add(message)
+                accessibilityManager.sendAccessibilityEvent(event)
+            }
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "could not announce playback failure")
+        }
+    }
+
+    private fun playbackFailureTitle(song: SongItem?): String =
+        song?.customTitle?.takeIf(String::isNotBlank)?.trim()
+            ?: song?.title?.trim().orEmpty()
+
+    private fun publishTerminalPlaybackError(
+        error: Throwable?,
+        song: SongItem? = player.currentSong.value,
+        category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(error),
+        reasonOverride: String? = null,
+    ) {
         val code = automotivePlaybackErrorCode(error)
         val needsLogin = code == PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
         player.pause()
@@ -1175,18 +1204,67 @@ class MusicService :
             }
         val message = getString(if (needsLogin) R.string.sign_in_to_youtube_music else R.string.playback_unable_to_play_queued_track)
         (media3Player as? MediaSessionPlayer)?.setTerminalError(PlaybackException(message, error, code, extras))
+        val title = playbackFailureTitle(song)
+        val reason =
+            reasonOverride?.trim()?.takeIf(String::isNotBlank)?.let { specific ->
+                if (specific.endsWith('.') || specific.endsWith('!') || specific.endsWith('?')) specific else "$specific."
+            } ?: playbackFailureReasonSpanish(
+                category = category,
+                networkConnected = PlaybackNetworkStateStore.current.connected,
+                needsLogin = needsLogin,
+            )
+        announcePlaybackMessage(
+            if (title.isBlank()) {
+                "No se pudo reproducir la canción. $reason La reproducción se detuvo."
+            } else {
+                "No se pudo reproducir «$title». $reason La reproducción se detuvo."
+            },
+        )
     }
 
-    private suspend fun skipFailedTrackOrStop(error: Throwable?) {
+    private suspend fun skipFailedTrackOrStop(
+        error: Throwable?,
+        song: SongItem? = player.currentSong.value,
+        category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(error),
+        reasonOverride: String? = null,
+    ) {
         if (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
             consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS
         ) {
-            publishTerminalPlaybackError(error)
+            publishTerminalPlaybackError(error, song, category, reasonOverride)
+            return
+        }
+        val failedIndex = player.currentMediaItemIndex.value
+        val failedSongId = song?.id ?: player.currentSong.value?.id
+        val likelyNext =
+            hasLikelyNextAfterPlaybackFailure(
+                currentIndex = failedIndex,
+                queueSize = player.songQueue.value.size,
+                repeatMode = repeatMode.value,
+                hasMorePlaylistPages = queueCoordinator.playlistPage?.hasMore == true,
+                autoLoadMore = Settings.shared.autoLoadMore,
+            )
+        if (!likelyNext) {
+            publishTerminalPlaybackError(error, song, category, reasonOverride)
             return
         }
         consecutiveFailureSkips++
+        val title = playbackFailureTitle(song)
+        announcePlaybackMessage(
+            if (title.isBlank()) {
+                "No se pudo reproducir la canción. Intentando con la siguiente canción."
+            } else {
+                "No se pudo reproducir «$title». Intentando con la siguiente canción."
+            },
+        )
         // A terminal error would idle the session while the next track plays and drop its notification.
         advanceQueueAfterCurrent()
+        val advanced =
+            player.currentMediaItemIndex.value != failedIndex ||
+                player.currentSong.value?.id != failedSongId
+        if (!advanced && !transitions.isCrossfading && player.wantsPlayback) {
+            publishTerminalPlaybackError(error, song, category, reasonOverride)
+        }
     }
 
     private suspend fun handleStreamFailure(
@@ -1276,9 +1354,9 @@ class MusicService :
                     autoSkipNextOnError = Settings.shared.autoSkipNextOnError,
                 )
             ) {
-                skipFailedTrackOrStop(failure.cause)
+                skipFailedTrackOrStop(failure.cause, song, failure.category)
             } else {
-                publishTerminalPlaybackError(failure.cause)
+                publishTerminalPlaybackError(failure.cause, song, failure.category)
             }
             return
         }
@@ -1552,9 +1630,9 @@ class MusicService :
                     autoSkipNextOnError = Settings.shared.autoSkipNextOnError,
                 )
             ) {
-                skipFailedTrackOrStop(lastFailure)
+                skipFailedTrackOrStop(lastFailure, song, failureCategory)
             } else {
-                publishTerminalPlaybackError(lastFailure)
+                publishTerminalPlaybackError(lastFailure, song, failureCategory)
             }
         }
     }
@@ -1965,7 +2043,12 @@ class MusicService :
                 ) {
                     skipUnavailableOfflineSong(sessionId, request)
                 } else {
-                    player.pause()
+                    publishTerminalPlaybackError(
+                        playbackFailure,
+                        playbackSong,
+                        PlaybackFailureClassifier.fromThrowable(playbackFailure),
+                        "La canción guardada no se pudo abrir.",
+                    )
                 }
                 return false
             }
@@ -1986,20 +2069,18 @@ class MusicService :
                     ),
                 error = playbackFailure,
             )
-            showPlaybackErrorToast(
-                errorReason ?: getString(Res.string.playback_unable_to_play_queued_track),
-            )
+            val failureCategory = PlaybackFailureClassifier.fromThrowable(playbackFailure)
             if (shouldAdvanceAfterPlaybackFailure(
                     player.wantsPlayback,
-                    PlaybackFailureClassifier.fromThrowable(playbackFailure),
+                    failureCategory,
                     PlaybackNetworkStateStore.current.connected,
                     repeatMode = repeatMode.value,
                     autoSkipNextOnError = Settings.shared.autoSkipNextOnError,
                 )
             ) {
-                skipFailedTrackOrStop(playbackFailure)
+                skipFailedTrackOrStop(playbackFailure, playbackSong, failureCategory, errorReason)
             } else {
-                publishTerminalPlaybackError(playbackFailure)
+                publishTerminalPlaybackError(playbackFailure, playbackSong, failureCategory, errorReason)
             }
             return false
         }
@@ -2045,10 +2126,25 @@ class MusicService :
                 song.isLocal || song.id.startsWith("local_") || song.id in available
             }
         if (!isCurrentQueueRequest(sessionId, request)) return
+        val title = playbackFailureTitle(request.song)
         if (next != null && !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive) {
+            announcePlaybackMessage(
+                if (title.isBlank()) {
+                    "La canción no está descargada y no hay conexión. Pasando a una canción descargada."
+                } else {
+                    "«$title» no está descargada y no hay conexión. Pasando a una canción descargada."
+                },
+            )
             player.skipToQueueItem(next, resumePlayback = player.wantsPlayback)
         } else {
             player.pause()
+            announcePlaybackMessage(
+                if (title.isBlank()) {
+                    "No hay conexión y no hay otra canción descargada para seguir. La reproducción se detuvo."
+                } else {
+                    "«$title» no está descargada, no hay conexión y no hay otra canción descargada para seguir. La reproducción se detuvo."
+                },
+            )
         }
     }
 
@@ -3550,3 +3646,42 @@ internal fun shouldAdvanceAfterPlaybackFailure(
         category = category,
         originalCategory = originalCategory,
     )
+
+internal fun hasLikelyNextAfterPlaybackFailure(
+    currentIndex: Int,
+    queueSize: Int,
+    repeatMode: Int,
+    hasMorePlaylistPages: Boolean,
+    autoLoadMore: Boolean,
+): Boolean {
+    if (queueSize <= 0 || currentIndex !in 0 until queueSize) return false
+    if (currentIndex < queueSize - 1) return true
+    if (hasMorePlaylistPages) return true
+    if (repeatMode == Player.REPEAT_MODE_ALL) return queueSize > 1
+    return autoLoadMore
+}
+
+internal fun playbackFailureReasonSpanish(
+    category: PlaybackFailureCategory,
+    networkConnected: Boolean,
+    needsLogin: Boolean = false,
+): String =
+    when {
+        needsLogin -> "Hay que iniciar sesión en YouTube Music para seguir reproduciendo."
+        !networkConnected -> "No hay conexión y esa canción no está descargada."
+        category == PlaybackFailureCategory.NETWORK || category == PlaybackFailureCategory.TIMEOUT ->
+            "La conexión se interrumpió mientras se cargaba el audio."
+        category == PlaybackFailureCategory.CDN_FORBIDDEN ||
+            category == PlaybackFailureCategory.TOKEN ||
+            category == PlaybackFailureCategory.URL_EXPIRED ||
+            category == PlaybackFailureCategory.SABR_PROTOCOL ||
+            category == PlaybackFailureCategory.SABR_ATTESTATION ->
+            "YouTube rechazó o caducó el enlace de audio."
+        category == PlaybackFailureCategory.RATE_LIMIT ->
+            "YouTube limitó temporalmente la reproducción."
+        category == PlaybackFailureCategory.UNAVAILABLE || category == PlaybackFailureCategory.PLAYABILITY ->
+            "Esa canción no está disponible para reproducirse."
+        category == PlaybackFailureCategory.DECODER || category == PlaybackFailureCategory.RENDERER ->
+            "El teléfono no pudo procesar el audio."
+        else -> "No se pudo completar la reproducción."
+    }

@@ -30,13 +30,13 @@ import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.playback_pitch
 import com.metrolist.shared.generated.resources.playback_speed
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.tempo_and_pitch
 import com.metrolist.shared.generated.resources.unavailable
 import com.metrolist.shared.listentogether.ListenTogetherManager
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.LocalPlayerSession
+import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
@@ -170,6 +170,8 @@ internal class MobilePlayerPlatform(
         val deleteUploadAction = rememberDeleteUploadAction(song, database, onDismiss)
         val isDownloaded = song.id in downloadedSongIds()
         val playerSession = LocalPlayerSession.current
+        val sleepTimerState by playerSession?.sleepTimerState?.collectAsState()
+            ?: remember { mutableStateOf(SleepTimerState()) }
         val isGuest = isListenTogetherGuest()
         val controller = LocalPlaybackController.current
         val playbackState by controller.state.collectAsState()
@@ -242,9 +244,8 @@ internal class MobilePlayerPlatform(
         var showSleepTimer by remember { mutableStateOf(false) }
         if (playerSession != null) {
             PopupVisibility(visible = showSleepTimer) {
-                val timerState by playerSession.sleepTimerState.collectAsState()
                 SleepTimerDialog(
-                    state = timerState,
+                    state = sleepTimerState,
                     onDismiss = {
                         showSleepTimer = false
                         onDismiss()
@@ -296,7 +297,12 @@ internal class MobilePlayerPlatform(
                                 playerSession?.takeUnless { isGuest }?.let {
                                     PlayerMenuAction(
                                         icon = MetrolistIcons.Outlined.Bedtime,
-                                        title = stringResource(Res.string.sleep_timer),
+                                        title =
+                                            if (sleepTimerState.isActive) {
+                                                "Temporizador de apagado, activado"
+                                            } else {
+                                                "Temporizador de apagado, desactivado"
+                                            },
                                         onClick = { showSleepTimer = true },
                                     )
                                 },
