@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 object TokenlessStreamRenewal {
     const val RENEW_AFTER_MEDIA_MS = 45_000L
-    internal const val BACKGROUND_RENEW_AFTER_MEDIA_MS = 20_000L
+    internal const val BACKGROUND_RENEW_AFTER_MEDIA_MS = 40_000L
     internal const val RESOLVE_TIMEOUT_MS = 10_000L
     internal const val RETRY_DELAY_MS = 5_000L
     internal const val MAX_ATTEMPTS = 6

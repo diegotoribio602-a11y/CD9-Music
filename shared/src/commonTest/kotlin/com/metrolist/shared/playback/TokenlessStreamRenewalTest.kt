@@ -129,18 +129,18 @@ class TokenlessStreamRenewalTest {
                     }
                 }
             runCurrent()
-            positions.value = 19_000L
+            positions.value = 39_000L
             runCurrent()
             assertEquals(0, renewals)
             active = false
-            positions.value = 20_000L
+            positions.value = 40_000L
             runCurrent()
             assertEquals(0, renewals)
             active = true
-            positions.value = 20_001L
+            positions.value = 40_001L
             runCurrent()
             assertEquals(1, renewals)
-            positions.value = 90_001L
+            positions.value = 110_001L
             runCurrent()
             assertEquals(1, renewals)
             positions.value = 10_000L
@@ -172,7 +172,7 @@ class TokenlessStreamRenewalTest {
                     }
                 }
             runCurrent()
-            positions.value = 19_000L
+            positions.value = 39_000L
             runCurrent()
             positions.value = 0L
             runCurrent()
@@ -262,7 +262,7 @@ class TokenlessStreamRenewalTest {
                     }
                 }
             runCurrent()
-            positions.value = 20_000L
+            positions.value = 40_000L
             runCurrent()
             assertEquals(1, calls)
             advanceTimeBy(TokenlessStreamRenewal.RETRY_DELAY_MS - 1)
