@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imported from the official Metrolist Android translations. --><!-- Source revision: 6ee482cbe3a076092436a3cb1b53571ffead3097 --><!-- See docs/translation-attribution.md for credits and licensing. --><resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="home">Inicio</string>
-    <string name="listen_on_spotify">Escuchar en Spotify</string>
-    <string name="listen_on_deezer">Escuchar en Deezer</string>
-    <string name="offline_mode">Modo sin conexión</string>
+    <string name="home">Inicio</string>    <string name="offline_mode">Modo sin conexión</string>
     <string name="songs">Canciones</string>
     <string name="artists">Artistas</string>
     <string name="albums">Álbumes</string>

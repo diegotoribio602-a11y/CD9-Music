@@ -1102,7 +1102,10 @@ private fun ArtistHeaderDetails(
                         modifier = Modifier.weight(1f),
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.listen_on_spotify))
+                        // Texto directo (no Res.string): el generador de
+                        // recursos no crea accesores para cadenas nuevas en
+                        // values/strings.xml y la compilacion fallaba.
+                        Text("Escuchar en Spotify")
                     }
                 }
                 if (onDeezerClick != null) {
@@ -1111,7 +1114,7 @@ private fun ArtistHeaderDetails(
                         modifier = Modifier.weight(1f),
                         shapes = ButtonDefaults.shapes(),
                     ) {
-                        Text(stringResource(Res.string.listen_on_deezer))
+                        Text("Escuchar en Deezer")
                     }
                 }
             }
