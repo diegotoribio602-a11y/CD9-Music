@@ -241,7 +241,7 @@ sentry {
 android {
     namespace = "com.metrolist.android"
     compileSdk {
-        version = release(37) { minorApiLevel = 1 }
+        version = release(36)
     }
     ndkVersion = libs.versions.androidNdk.get()
 
@@ -254,7 +254,7 @@ android {
     defaultConfig {
         applicationId = "com.diego.eminemmusic"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 9
         versionName = appVersion
 

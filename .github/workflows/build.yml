@@ -31,7 +31,7 @@ jobs:
       - name: Install SDK components
         run: |
           SDKMANAGER="$(command -v sdkmanager || echo "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager")"
-          "$SDKMANAGER" "platforms;android-37" "build-tools;35.0.0" "platform-tools" "ndk;30.0.16248370" "cmake;4.1.2"
+          "$SDKMANAGER" "platforms;android-36" "build-tools;35.0.0" "platform-tools" "ndk;30.0.16248370" "cmake;4.1.2"
           yes | "$SDKMANAGER" --licenses
 
       - name: Restore release keystore
