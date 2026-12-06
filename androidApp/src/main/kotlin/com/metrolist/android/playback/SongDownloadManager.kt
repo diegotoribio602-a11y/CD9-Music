@@ -72,6 +72,11 @@ class SongDownloadManager(
 
     private val requestState = MutableStateFlow<List<DownloadRequest>>(emptyList())
     internal val requests = requestState.asStateFlow()
+
+    /** True while this song is queued or actively downloading. */
+    internal fun isDownloadPending(songId: String): Boolean =
+        readQueue().any { it.song.id == songId && it.state.isRunnable }
+
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val persistence =
         DownloadQueuePersistence(workerScope) { requests ->

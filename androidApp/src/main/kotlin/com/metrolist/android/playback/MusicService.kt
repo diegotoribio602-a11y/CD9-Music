@@ -260,6 +260,8 @@ class MusicService :
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
         private const val MAX_CONSECUTIVE_FAILURE_SKIPS = 3
+        private const val ACTIVE_DOWNLOAD_RECOVERY_TIMEOUT_MS = 15 * 60_000L
+        private const val ACTIVE_DOWNLOAD_RECOVERY_POLL_MS = 500L
         private const val MAX_RADIO_CONTINUATION_PAGES = 10
 
         internal val running = MutableStateFlow(false)
@@ -278,6 +280,7 @@ class MusicService :
     private val streamResolver: StreamResolver by inject()
     private val tokenProvider: TokenProvider by inject()
     private val audioCacheManager: AudioCacheManager by inject()
+    private val songDownloadManager: SongDownloadManager by inject()
     private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
@@ -1270,6 +1273,67 @@ class MusicService :
         }
     }
 
+    /**
+     * Downloading the song that is playing can starve/invalidate its live
+     * stream on a slow connection. The download itself usually completes,
+     * so before announcing a playback failure or skipping, wait for that
+     * download and resume the same song from the downloaded file at the
+     * same position. Returns true when playback recovered this way.
+     */
+    private suspend fun recoverFromActiveDownload(
+        song: SongItem,
+        failedPlaybackInstanceId: Long,
+        queueRequestId: Long,
+        positionMs: Long,
+    ): Boolean {
+        if (!songDownloadManager.isDownloadPending(song.id) && !audioCacheManager.isDownloaded(song.id)) {
+            return false
+        }
+        val deadline = SystemClock.elapsedRealtime() + ACTIVE_DOWNLOAD_RECOVERY_TIMEOUT_MS
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (
+                player.currentPlaybackInstanceId != failedPlaybackInstanceId ||
+                player.latestQueuePlaybackRequestId != queueRequestId ||
+                player.currentSong.value?.id != song.id
+            ) {
+                return false
+            }
+            val local = audioCacheManager.getCachedPlaybackResource(song, touch = false)
+            if (local != null && audioCacheManager.isDownloaded(song.id)) {
+                val recovered =
+                    player.prepareAndPlay(
+                        song = song,
+                        resource = local,
+                        positionMs = positionMs,
+                        resumePlayback = player.wantsPlayback,
+                        positionMsProvider = { positionMs },
+                        playWhenReadyProvider = { player.wantsPlayback },
+                        shouldCommit = {
+                            player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                player.latestQueuePlaybackRequestId == queueRequestId &&
+                                player.currentSong.value?.id == song.id
+                        },
+                        recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                        seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "active_download_completed")),
+                    )
+                if (recovered) {
+                    streamRecoveryBudget = null
+                    PlaybackEventLog.info(
+                        PlaybackEventKind.RECOVERY,
+                        "Android playback recovered from completed download of current song.",
+                        videoId = song.id,
+                        details = mapOf("playbackPositionMs" to positionMs.toString()),
+                    )
+                    return true
+                }
+                return false
+            }
+            if (!songDownloadManager.isDownloadPending(song.id)) return false
+            delay(ACTIVE_DOWNLOAD_RECOVERY_POLL_MS.milliseconds)
+        }
+        return false
+    }
+
     private suspend fun handleStreamFailure(
         failure: PlaybackFailure,
         freshAudioSession: Boolean = false,
@@ -1347,6 +1411,9 @@ class MusicService :
                     cause,
                     PlaybackErrorContext(stage = failure.stage, videoId = videoId, recovered = false, song = song),
                 )
+            }
+            if (recoverFromActiveDownload(song, failedPlaybackInstanceId, queueRequestId, failure.playbackPositionMs)) {
+                return
             }
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             if (shouldAdvanceAfterPlaybackFailure(
@@ -1621,6 +1688,15 @@ class MusicService :
                     ),
                 error = lastFailure,
             )
+            if (recoverFromActiveDownload(
+                    song,
+                    failedPlaybackInstanceId,
+                    queueRequestId,
+                    failure.playbackPositionMs,
+                )
+            ) {
+                return
+            }
             if (networkFailure) player.pause()
             player.finishInterruptedPlayback(failedPlaybackInstanceId, player.getRealtimePositionMs())
             streamRecoveryBudget = null

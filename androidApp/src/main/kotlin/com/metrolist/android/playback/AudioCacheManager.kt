@@ -1246,7 +1246,17 @@ class AudioCacheManager(
 
         coroutineScope {
             val nextStart = AtomicLong(0L)
-            List(PARALLEL_RANGE_DOWNLOADS) {
+            // Four parallel range workers can starve the live stream of the
+            // same song on a slow connection; playback then fails and the
+            // app skips a song that was playing fine. While this song is
+            // playing, download it with a single sequential worker.
+            val workers =
+                if (runCatching { currentlyPlayingSongId?.invoke() }.getOrNull() == resource.videoId) {
+                    1
+                } else {
+                    PARALLEL_RANGE_DOWNLOADS
+                }
+            List(workers) {
                 async(Dispatchers.IO) {
                     while (true) {
                         val start = nextStart.getAndAdd(chunkSize)
