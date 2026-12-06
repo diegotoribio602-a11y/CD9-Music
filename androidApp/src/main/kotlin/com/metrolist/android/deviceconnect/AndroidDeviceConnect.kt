@@ -42,7 +42,10 @@ object AndroidDeviceConnect {
 
 @SuppressLint("InlinedApi")
 internal fun deviceConnectLocalNetworkPermission(sdkInt: Int): String? =
-    if (sdkInt >= Build.VERSION_CODES.CINNAMON_BUN) Manifest.permission.ACCESS_LOCAL_NETWORK else null
+    // API 37 (CINNAMON_BUN / Android 17) introduced ACCESS_LOCAL_NETWORK.
+    // The SDK 37 platform is not published yet, so use the literals: the
+    // constant and the permission string are identical to these values.
+    if (sdkInt >= 37) "android.permission.ACCESS_LOCAL_NETWORK" else null
 
 internal fun Int.toDeviceConnectRepeatMode(): DcRepeatMode =
     when (this) {

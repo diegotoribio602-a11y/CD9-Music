@@ -169,11 +169,11 @@ class AndroidPlayerPlatform(
             if (!Settings.shared.castEnabled) return@launch
             if (
                 Build.VERSION.SDK_INT < 37 ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") == PackageManager.PERMISSION_GRANTED
             ) {
                 onShowCastDialog()
             } else {
-                permissionLauncher.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                permissionLauncher.launch("android.permission.ACCESS_LOCAL_NETWORK")
             }
         }
     }
