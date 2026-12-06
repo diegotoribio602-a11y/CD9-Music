@@ -496,6 +496,24 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
+    override fun rememberDownloadRemover(): (List<SongItem>) -> Unit {
+        val context = LocalContext.current
+        val downloadManager: SongDownloadManager = koinInject()
+        val coroutineScope = rememberCoroutineScope()
+        return { songs ->
+            coroutineScope.launch {
+                val removed = songs.count { downloadManager.removeDownload(it) }
+                Toast
+                    .makeText(
+                        context,
+                        getPluralString(Res.plurals.removed_downloads, removed, removed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+            }
+        }
+    }
+
+    @Composable
     override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = LocalPlaylistAdder.current
 
     @Composable

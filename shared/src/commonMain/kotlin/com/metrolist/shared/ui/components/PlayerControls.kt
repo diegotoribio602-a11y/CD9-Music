@@ -454,7 +454,7 @@ fun PlayerLikeShareButtons(
         song?.let { current ->
             {
                 if (current.id in downloadedSongIds) {
-                    removeDownloads(listOf(current.id))
+                    removeDownloads(listOf(current))
                 } else {
                     downloadStarted = true
                     downloadSongs(listOf(current))
