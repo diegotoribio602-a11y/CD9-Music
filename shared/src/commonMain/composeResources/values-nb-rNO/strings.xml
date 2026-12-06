@@ -96,7 +96,6 @@
     </plurals>
     <string name="undo">Angre</string>
     <string name="lyrics_not_found">Fant ingen sangtekster</string>
-    <string name="sleep_timer">Søvntidsur</string>
     <string name="error_unknown">Ukjent feil</string>
     <string name="action_like">Lik</string>
     <string name="repeat_mode_off">Gjentagelse av</string>
@@ -333,7 +332,6 @@
     <string name="window_maximize">Maksimer</string>
     <string name="window_restore">Gjenopprett vindu</string>
     <string name="equalizer_stream_unavailable">Tonekontroll og forforsterker er utilgjengelige for denne strømmen. Endringene tas i bruk når en støttet sang spilles av.</string>
-    <string name="sleep_timer_end_current_song_description">Søvntidsur: slutten av gjeldende sang</string>
     <string name="repeat_mode_description">Gjenta: %1$s</string>
     <string name="statistics_plays_label">Avspillinger</string>
     <plurals name="statistics_plays">

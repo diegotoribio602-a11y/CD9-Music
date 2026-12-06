@@ -170,7 +170,6 @@
     <string name="window_maximize">Maksimér</string>
     <string name="window_restore">Gendan vindue</string>
     <string name="equalizer_stream_unavailable">Equalizer og forforstærker er ikke tilgængelige for denne stream. Ændringerne træder i kraft, når et understøttet nummer afspilles.</string>
-    <string name="sleep_timer_end_current_song_description">Søvntimer: slutningen af den aktuelle sang</string>
     <string name="repeat_mode_description">Gentag: %1$s</string>
     <string name="statistics_plays_label">Afspilninger</string>
     <plurals name="statistics_plays">

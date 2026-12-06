@@ -45,7 +45,6 @@ import com.metrolist.shared.ui.components.ModalBottomSheet
 import com.metrolist.shared.ui.components.ModalSheetState
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupVisibility
-import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.TempoPitchControls
 import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.equalizer.EqualizerDialog
@@ -241,21 +240,6 @@ internal class MobilePlayerPlatform(
                 confirmButton = {},
             )
         }
-        var showSleepTimer by remember { mutableStateOf(false) }
-        if (playerSession != null) {
-            PopupVisibility(visible = showSleepTimer) {
-                SleepTimerDialog(
-                    state = sleepTimerState,
-                    onDismiss = {
-                        showSleepTimer = false
-                        onDismiss()
-                    },
-                    onStart = playerSession::startSleepTimer,
-                    onStopAfterCurrentSong = playerSession::stopAfterCurrentSong,
-                    onCancelTimer = playerSession::cancelSleepTimer,
-                )
-            }
-        }
         MenuSheet(onDismiss, sheetState = menuSheetState) {
             MediaMenuSheetContent(
                 songMediaMenuModel(
@@ -294,18 +278,6 @@ internal class MobilePlayerPlatform(
                                     showDescription = false,
                                 ),
                                 tempoPitchMenuAction(varispeed = Settings.shared.varispeed) { showTempoPitch = true },
-                                playerSession?.takeUnless { isGuest }?.let {
-                                    PlayerMenuAction(
-                                        icon = MetrolistIcons.Outlined.Bedtime,
-                                        title =
-                                            if (sleepTimerState.isActive) {
-                                                "Temporizador de apagado, activado"
-                                            } else {
-                                                "Temporizador de apagado, desactivado"
-                                            },
-                                        onClick = { showSleepTimer = true },
-                                    )
-                                },
                                 PlayerMenuAction(
                                     icon = MetrolistIcons.Outlined.Group,
                                     title = stringResource(Res.string.listen_together),

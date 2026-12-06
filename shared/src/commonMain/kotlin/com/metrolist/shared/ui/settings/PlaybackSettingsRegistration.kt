@@ -346,16 +346,6 @@ internal fun SettingsUiRegistryBuilder.registerPlaybackSettings(host: SharedSett
         }
         if (host.platform != SettingsPlatform.DESKTOP) {
             group("device", stringResource(Res.string.appearance_misc)) {
-                if (host.platform == SettingsPlatform.ANDROID) {
-                    switch(
-                        "stopOnTaskClear",
-                        stringResource(Res.string.stop_music_on_task_clear),
-                        checked = settings.stopMusicOnTaskClear,
-                        description = stringResource(Res.string.settings_stop_on_close_summary),
-                    ) {
-                        settings.stopMusicOnTaskClear = it
-                    }
-                }
                 switch(
                     id = "pauseOnMute",
                     title = stringResource(Res.string.pause_music_when_media_is_muted),

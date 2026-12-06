@@ -128,12 +128,6 @@
     </plurals>
     <string name="undo">Annuler</string>
     <string name="lyrics_not_found">Paroles introuvables</string>
-    <string name="sleep_timer">Minuteur de veille</string>
-    <string name="sleep_timer_end_current_song">Fin du titre en cours</string>
-    <string name="sleep_timer_fade_out">Fondu de fin</string>
-    <string name="sleep_timer_fade_out_enabled">Pendant la dernière minute, le volume va diminuer progressivement.</string>
-    <string name="sleep_timer_remaining">Temps restant : %1$s</string>
-    <string name="sleep_timer_cancel">Arrêter</string>
     <string name="error_unknown">Erreur inconnue</string>
     <string name="action_like">J\u0027aime</string>
     <string name="repeat_mode_off">Lecture en boucle désactivée</string>
@@ -1607,7 +1601,6 @@
     <string name="menu_download">Télécharger</string>
     <string name="menu_remove_download">Supprimer le téléchargement</string>
     <string name="menu_history">Historique</string>
-    <string name="sleep_timer_end_of_song">Fin du titre</string>
     <string name="sign_in_to_add_playlists">Connectez-vous pour ajouter à vos playlists</string>
     <string name="sign_in">Se connecter</string>
     <string name="stats_for_nerds">Stats pour les nerds</string>
@@ -2058,7 +2051,6 @@
     <string name="window_maximize">Agrandir</string>
     <string name="window_restore">Restaurer la fenêtre</string>
     <string name="equalizer_stream_unavailable">L'égaliseur et le préampli ne sont pas disponibles pour ce flux. Les modifications s'appliqueront à la lecture d'un titre pris en charge.</string>
-    <string name="sleep_timer_end_current_song_description">Minuteur de veille : fin du titre en cours</string>
     <string name="repeat_mode_description">Répétition : %1$s</string>
     <string name="statistics_plays_label">Écoutes</string>
     <plurals name="statistics_plays">
@@ -2138,10 +2130,6 @@
     <string name="integration_on_account">Activé : connecté en tant que %1$s</string>
     <string name="lyrics_song_artist">Artiste</string>
     <string name="lyrics_youtube_captions">Sous-titres YouTube</string>
-    <string name="sleep_timer_hour">Heure</string>
-    <string name="sleep_timer_minute">Minute</string>
-    <string name="sleep_timer_advanced_options">Options avancées</string>
-    <string name="sleep_timer_set_default">Définir par défaut</string>
     <string name="integration_on_signed_out">Activé : non connecté</string>
     <string name="discord_integration_description">Affiche la musique que vous écoutez sur votre profil Discord</string>
     <string name="device_connect_peer_details">%1$s\n%2$s</string>
@@ -2294,7 +2282,6 @@
     <string name="canvas">Canvas</string>
     <string name="canvas_cache">Cache des Canvas</string>
     <string name="equalizer_band_gain">%1$s Hz · %2$s dB</string>
-    <string name="sleep_timer_finish_current_song">Terminer le titre en cours à la fin du minuteur</string>
     <string name="lyrics_capability_line_syllable">Ligne et syllabe</string>
     <string name="lyrics_capability_line_syllable_unsynced">Ligne, syllabe et non synchronisées</string>
     <string name="lyrics_capability_line_unsynced">Ligne et non synchronisées</string>

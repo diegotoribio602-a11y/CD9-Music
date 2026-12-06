@@ -114,12 +114,6 @@
     </plurals>
     <string name="undo">撤销</string>
     <string name="lyrics_not_found">未找到歌词</string>
-    <string name="sleep_timer">睡眠定时器</string>
-    <string name="sleep_timer_end_current_song">当前歌曲结束</string>
-    <string name="sleep_timer_fade_out">音频淡出</string>
-    <string name="sleep_timer_fade_out_enabled">音频将在最后一分钟淡出。</string>
-    <string name="sleep_timer_remaining">剩余：%1$s</string>
-    <string name="sleep_timer_cancel">取消定时</string>
     <string name="error_unknown">未知错误</string>
     <string name="action_like">喜欢</string>
     <string name="repeat_mode_off">循环播放关闭</string>
@@ -601,7 +595,6 @@
     <string name="window_maximize">最大化</string>
     <string name="window_restore">还原窗口</string>
     <string name="equalizer_stream_unavailable">均衡器和前置放大器不适用于此媒体流。播放支持的歌曲时，更改将生效。</string>
-    <string name="sleep_timer_end_current_song_description">睡眠定时器：当前歌曲结束时</string>
     <string name="repeat_mode_description">重复播放：%1$s</string>
     <string name="statistics_plays_label">播放次数</string>
     <plurals name="statistics_plays">
@@ -760,10 +753,7 @@
     <string name="settings_filter_q_summary">Q 控制所选滤波器的带宽或共振</string>
     <string name="discord_enable_rich_presence">Discord Rich Presence</string>
     <string name="discord_rich_presence">Rich Presence</string>
-    <string name="sleep_timer_minute">分钟</string>
-    <string name="sleep_timer_finish_current_song">定时结束时，在当前歌曲结束时停止定时器</string>
     <string name="credits_android_developer">Android 开发者</string>
-    <string name="sleep_timer_set_default">设为默认</string>
     <string name="restore_hidden_item_title">再次显示？</string>
     <string name="downloads_empty">没有正在进行的下载</string>
     <string name="unblock_artist_message">允许“%1$s”再次出现在队列、推荐和统计中吗？</string>
@@ -776,7 +766,6 @@
     <plurals name="downloads_failed_banner">
         <item quantity="other">%1$d 首下载失败</item>
     </plurals>
-    <string name="sleep_timer_advanced_options">高级选项</string>
     <string name="credits_windows_developer">Windows 开发者</string>
     <string name="lyrics_curated_by">（由 %1$s 提交）</string>
     <string name="lyrics_song_artist">歌曲艺人</string>
@@ -786,7 +775,6 @@
     <string name="downloads_empty_hint">您保存以供离线收听的歌曲在下载过程中将显示在此处。</string>
     <string name="remove_all_downloads">移除所有下载</string>
     <string name="restore_hidden_item_message">再次显示“%1$s”？</string>
-    <string name="sleep_timer_hour">小时</string>
     <string name="unblock_artist_title">取消屏蔽艺人？</string>
     <string name="choose_from_library">从图库中选择</string>
     <string name="remove_custom_image">移除自定义图片</string>

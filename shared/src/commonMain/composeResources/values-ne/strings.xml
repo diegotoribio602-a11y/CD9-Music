@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">अन्डु गर्नुहोस्</string>
     <string name="lyrics_not_found">लिरिक्स भेटिएन</string>
-    <string name="sleep_timer">स्लिप टाइमर</string>
-    <string name="sleep_timer_end_current_song">वर्तमान गीतको अन्त्यसम्म</string>
-    <string name="sleep_timer_fade_out">गीत बिलाउदै</string>
-    <string name="sleep_timer_fade_out_enabled">अन्त्य मिनेटमा गीत बिलाउँदै जानेछ।</string>
-    <string name="sleep_timer_remaining">बाँकी: %1$s</string>
-    <string name="sleep_timer_cancel">टाइमर बन्द गर्नुहोस्</string>
     <string name="error_unknown">अज्ञात त्रुटि</string>
     <string name="action_like">लाइक</string>
     <string name="repeat_mode_off">पुनरावृत्ति मोड अफ</string>
@@ -1047,7 +1041,6 @@
     <string name="window_maximize">अधिकतम बनाउनुहोस्</string>
     <string name="window_restore">सञ्झ्यालको आकार पुनर्स्थापना गर्नुहोस्</string>
     <string name="equalizer_stream_unavailable">यो स्ट्रिममा इक्वलाइजर र प्रिअ्याम्प उपलब्ध छैनन्। समर्थित गीत बज्दा परिवर्तनहरू लागू हुन्छन्।</string>
-    <string name="sleep_timer_end_current_song_description">स्लिप टाइमर: हालको गीतको अन्त्यमा</string>
     <string name="repeat_mode_description">दोहोर्‍याउने: %1$s</string>
     <string name="statistics_plays_label">बजाइएको सङ्ख्या</string>
     <plurals name="statistics_plays">
@@ -1200,10 +1193,5 @@
     <string name="lyrics_capability_line">हरफ</string>
     <string name="lyrics_capability_unsynced">असंक्रोनिक</string>
     <string name="lyrics_youtube_captions">युट्युब क्याप्सन</string>
-    <string name="sleep_timer_hour">घण्टा</string>
-    <string name="sleep_timer_minute">मिनेट</string>
-    <string name="sleep_timer_advanced_options">उन्नत विकल्पहरू</string>
-    <string name="sleep_timer_finish_current_song">टाइमर समाप्त हुँदा हालको गीत सकिएपछि रोक्नुहोस्</string>
-    <string name="sleep_timer_set_default">पूर्वनिर्धारितको रूपमा सेट गर्नुहोस्</string>
     <string name="player_canvas_desc">उपलब्ध हुँदा विस्तारित प्लेयरको पछाडि Spotify र YouTube Canvas भिडियोहरू बजाउनुहोस्, यसले बढी भण्डारण र मोबाइल डेटा प्रयोग गर्छ</string>
 </resources>

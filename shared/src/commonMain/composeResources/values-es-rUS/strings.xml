@@ -128,12 +128,6 @@
     </plurals>
     <string name="undo">Deshacer</string>
     <string name="lyrics_not_found">No se han encontrado letras</string>
-    <string name="sleep_timer">Temporizador de apagado</string>
-    <string name="sleep_timer_end_current_song">Fin de la canción actual</string>
-    <string name="sleep_timer_fade_out">Desvanecimiento de audio</string>
-    <string name="sleep_timer_fade_out_enabled">El audio se desvanecerá durante el minuto final.</string>
-    <string name="sleep_timer_remaining">Tiempo restante: %1$s</string>
-    <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="error_unknown">Error desconocido</string>
     <string name="action_like">Me gusta</string>
     <string name="repeat_mode_off">Repetición desactivada</string>
@@ -1399,7 +1393,6 @@
     <string name="menu_download">Descargar</string>
     <string name="menu_remove_download">Eliminar descarga</string>
     <string name="menu_history">Historial</string>
-    <string name="sleep_timer_end_of_song">Fin de la canción actual</string>
     <string name="sign_in_to_add_playlists">Inicia sesión para agregar a listas de reproducción</string>
     <string name="sign_in">Iniciar sesión</string>
     <string name="stats_for_nerds">Estadísticas para nerds</string>
@@ -2018,7 +2011,6 @@
     <string name="window_maximize">Maximizar</string>
     <string name="window_restore">Restaurar ventana</string>
     <string name="equalizer_stream_unavailable">El ecualizador y el preamplificador no están disponibles para esta transmisión. Los cambios se aplicarán al reproducir una canción compatible.</string>
-    <string name="sleep_timer_end_current_song_description">Temporizador de apagado: final de la canción actual</string>
     <string name="repeat_mode_description">Repetición: %1$s</string>
     <string name="statistics_plays_label">Reproducciones</string>
     <plurals name="statistics_plays">

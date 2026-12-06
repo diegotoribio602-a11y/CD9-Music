@@ -117,12 +117,6 @@
     </plurals>
     <string name="undo">Ångra</string>
     <string name="lyrics_not_found">Låttexten hittades inte</string>
-    <string name="sleep_timer">Insomningstimer</string>
-    <string name="sleep_timer_end_current_song">Slut på den aktuella låten</string>
-    <string name="sleep_timer_fade_out">Tona ut ljudet</string>
-    <string name="sleep_timer_fade_out_enabled">Ljudet tonas ner under den sista minuten.</string>
-    <string name="sleep_timer_remaining">Återstående: %1$s</string>
-    <string name="sleep_timer_cancel">Avbryt timer</string>
     <string name="error_unknown">Okänt fel</string>
     <string name="action_like">Gilla</string>
     <string name="repeat_mode_off">Upprepningsläge av</string>
@@ -1316,7 +1310,6 @@
     <string name="menu_download">Ladda ned</string>
     <string name="menu_remove_download">Ta bort nedladdning</string>
     <string name="menu_history">Historik</string>
-    <string name="sleep_timer_end_of_song">Slut av nuvarande sång</string>
     <string name="sign_in_to_add_playlists">Logga in för att lägga till spellistor</string>
     <string name="sign_in">Logga in</string>
     <string name="stats_for_nerds">Statistik för nördar</string>
@@ -1525,7 +1518,6 @@
     <string name="window_maximize">Maximera</string>
     <string name="window_restore">Återställ fönster</string>
     <string name="equalizer_stream_unavailable">Utjämnaren och förförstärkaren är inte tillgängliga för den här strömmen. Ändringarna tillämpas när en låt som stöds spelas upp.</string>
-    <string name="sleep_timer_end_current_song_description">Insomningstimer: slutet av aktuell låt</string>
     <string name="repeat_mode_description">Upprepning: %1$s</string>
     <string name="statistics_plays_label">Uppspelningar</string>
     <plurals name="statistics_plays">

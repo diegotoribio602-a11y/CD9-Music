@@ -165,7 +165,6 @@
     <string name="window_maximize">زیادہ سے زیادہ بڑا کریں</string>
     <string name="window_restore">ونڈو کا پچھلا سائز بحال کریں</string>
     <string name="equalizer_stream_unavailable">اس اسٹریم کے لیے ایکولائزر اور پری ایمپ دستیاب نہیں ہیں۔ تبدیلیاں کسی مطابقت رکھنے والے گانے کے چلنے پر لاگو ہوں گی۔</string>
-    <string name="sleep_timer_end_current_song_description">سلیپ ٹائمر: موجودہ گانے کے اختتام پر</string>
     <string name="repeat_mode_description">دہرائیں: %1$s</string>
     <string name="statistics_plays_label">چلانے کی تعداد</string>
     <plurals name="statistics_plays">

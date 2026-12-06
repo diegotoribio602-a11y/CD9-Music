@@ -42,7 +42,6 @@ import com.metrolist.shared.generated.resources.repeat_mode_off
 import com.metrolist.shared.generated.resources.repeat_mode_one
 import com.metrolist.shared.generated.resources.select_all
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.unlike
 import com.metrolist.shared.ui.components.BasicAlertDialog
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -146,10 +145,6 @@ internal fun TvQueueMenu(
                                 else -> Res.string.repeat_mode_off
                             },
                         ) { onEvent(QueueEvent.CycleRepeat) }
-                        TvQueueMenuAction(Res.string.sleep_timer) {
-                            onDismiss()
-                            onEvent(QueueEvent.ToggleSleepTimer)
-                        }
                     }
                     TvQueueMenuAction(Res.string.done, onClick = onDismiss)
                 }

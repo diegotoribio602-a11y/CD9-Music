@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">पहले जैसा करें</string>
     <string name="lyrics_not_found">लीरिक्स नहीं मिला</string>
-    <string name="sleep_timer">सोने की टाइमर</string>
-    <string name="sleep_timer_end_current_song">अभी चल रहे गाने के अंत में</string>
-    <string name="sleep_timer_fade_out">ऑडियो धीरे-धीरे कम करें</string>
-    <string name="sleep_timer_fade_out_enabled">ऑडियो अंतिम मिनट में धीरे-धीरे कम होगा।</string>
-    <string name="sleep_timer_remaining">बचा हुआ: %1$s</string>
-    <string name="sleep_timer_cancel">टाइमर को हटाएं</string>
     <string name="error_unknown">अनजान गलती</string>
     <string name="action_like">पसंद</string>
     <string name="repeat_mode_off">दोहराएं मोड बंद</string>
@@ -1011,7 +1005,6 @@
     <string name="window_maximize">अधिकतम बड़ा करें</string>
     <string name="window_restore">विंडो का पिछला आकार बहाल करें</string>
     <string name="equalizer_stream_unavailable">इस स्ट्रीम के लिए इक्वलाइज़र और प्रीऐम्प उपलब्ध नहीं हैं। समर्थित गाना चलने पर बदलाव लागू होंगे।</string>
-    <string name="sleep_timer_end_current_song_description">स्लीप टाइमर: मौजूदा गाने के अंत में</string>
     <string name="repeat_mode_description">दोहराएँ: %1$s</string>
     <string name="statistics_plays_label">चलाने की संख्या</string>
     <plurals name="statistics_plays">

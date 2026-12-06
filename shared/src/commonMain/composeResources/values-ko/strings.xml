@@ -90,7 +90,6 @@
     </plurals>
     <string name="undo">되돌리기</string>
     <string name="lyrics_not_found">가사를 찾을 수 없음</string>
-    <string name="sleep_timer">수면 타이머</string>
     <string name="error_unknown">알 수 없는 오류</string>
     <string name="action_like">좋아요</string>
     <string name="repeat_mode_off">반복 해제</string>
@@ -336,7 +335,6 @@
     <string name="window_maximize">최대화</string>
     <string name="window_restore">창 복원</string>
     <string name="equalizer_stream_unavailable">이 스트림에서는 이퀄라이저와 프리앰프를 사용할 수 없습니다. 지원되는 곡이 재생되면 변경 사항이 적용됩니다.</string>
-    <string name="sleep_timer_end_current_song_description">수면 타이머: 현재 노래가 끝날 때</string>
     <string name="repeat_mode_description">반복: %1$s</string>
     <string name="statistics_plays_label">재생 횟수</string>
     <plurals name="statistics_plays">

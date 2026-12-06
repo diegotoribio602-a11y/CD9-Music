@@ -128,12 +128,6 @@
     </plurals>
     <string name="undo">Anulează</string>
     <string name="lyrics_not_found">Nu s-au găsit versuri</string>
-    <string name="sleep_timer">Temporizator de somn</string>
-    <string name="sleep_timer_end_current_song">Sfârșitul melodiei curente</string>
-    <string name="sleep_timer_fade_out">Estompare treptată în ultimul minut</string>
-    <string name="sleep_timer_fade_out_enabled">Audioul va fi estompat pe durata ultimului minut.</string>
-    <string name="sleep_timer_remaining">Rămase: %1$s</string>
-    <string name="sleep_timer_cancel">Anulează temporizatorul</string>
     <string name="error_unknown">Eroare necunoscută</string>
     <string name="action_like">Apreciază</string>
     <string name="repeat_mode_off">Mod repetare oprit</string>
@@ -1397,7 +1391,6 @@
     <string name="menu_download">Descarcă</string>
     <string name="menu_remove_download">Elimină descărcarea</string>
     <string name="menu_history">Istoric</string>
-    <string name="sleep_timer_end_of_song">Sfârșitul melodiei</string>
     <string name="sign_in_to_add_playlists">Autentifică-te pentru a adăuga în playlisturi</string>
     <string name="sign_in">Autentifică-te</string>
     <string name="stats_for_nerds">Statistici pentru pasionați</string>
@@ -2123,7 +2116,6 @@
     <string name="window_maximize">Maximizează</string>
     <string name="window_restore">Restabilește fereastra</string>
     <string name="equalizer_stream_unavailable">Egalizatorul și preamplificatorul nu sunt disponibile pentru acest flux. Modificările se aplică la redarea unei piese acceptate.</string>
-    <string name="sleep_timer_end_current_song_description">Temporizator de somn: sfârșitul melodiei curente</string>
     <string name="repeat_mode_description">Repetare: %1$s</string>
     <string name="statistics_plays_label">Redări</string>
     <plurals name="statistics_plays">
@@ -2468,11 +2460,6 @@
     <string name="lyrics_capability_line">Vers</string>
     <string name="lyrics_capability_unsynced">Nesincronizate</string>
     <string name="lyrics_youtube_captions">Subtitrări YouTube</string>
-    <string name="sleep_timer_hour">Oră</string>
-    <string name="sleep_timer_minute">Minut</string>
-    <string name="sleep_timer_advanced_options">Opțiuni avansate</string>
-    <string name="sleep_timer_finish_current_song">Oprește redarea la sfârșitul melodiei curente</string>
-    <string name="sleep_timer_set_default">Setează ca implicit</string>
     <string name="player_canvas_desc">Redă videoclipurile Canvas de pe Spotify și YouTube în fundalul playerului extins, atunci când sunt disponibile. Utilizează mai mult spațiu de stocare și trafic de date mobile.</string>
     <string name="appearance_floating_bottom_nav">Bară de navigare flotantă</string>
     <string name="appearance_floating_bottom_nav_description">Afișează o bară flotantă deasupra zonei de navigare a sistemului. Aceasta include butoanele Acasă și Bibliotecă și un buton Căutare separat.</string>

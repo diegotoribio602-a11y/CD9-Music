@@ -170,7 +170,6 @@
     <string name="window_maximize">Išdidinti</string>
     <string name="window_restore">Atkurti lango dydį</string>
     <string name="equalizer_stream_unavailable">Ekvalaizeris ir pirminis stiprintuvas šiam srautui negalimi. Pakeitimai bus pritaikyti atkuriant palaikomą kūrinį.</string>
-    <string name="sleep_timer_end_current_song_description">Miego laikmatis: dabartinės dainos pabaigoje</string>
     <string name="repeat_mode_description">Kartojimas: %1$s</string>
     <string name="statistics_plays_label">Perklausos</string>
     <plurals name="statistics_plays">

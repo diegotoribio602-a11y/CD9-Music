@@ -93,7 +93,6 @@
     </plurals>
     <string name="undo">ਅਣਕੀਤਾ ਕਰੋ</string>
     <string name="lyrics_not_found">ਬੋਲ ਨਹੀਂ ਮਿਲੇ</string>
-    <string name="sleep_timer">ਸਲੀਪ ਟਾਈਮਰ</string>
     <string name="error_unknown">ਅਗਿਆਤ ਤਰੁੱਟੀ</string>
     <string name="action_like">ਪਸੰਦ ਕਰੋ</string>
     <string name="repeat_mode_off">ਰਿਪੀਟ ਮੋਡ ਆਫ</string>
@@ -309,7 +308,6 @@
     <string name="window_maximize">ਪੂਰਾ ਵੱਡਾ ਕਰੋ</string>
     <string name="window_restore">ਵਿੰਡੋ ਦਾ ਪਿਛਲਾ ਆਕਾਰ ਬਹਾਲ ਕਰੋ</string>
     <string name="equalizer_stream_unavailable">ਇਸ ਸਟ੍ਰੀਮ ਲਈ ਈਕੋਲਾਈਜ਼ਰ ਅਤੇ ਪ੍ਰੀਐਂਪ ਉਪਲਬਧ ਨਹੀਂ ਹਨ। ਸਮਰਥਿਤ ਗੀਤ ਚੱਲਣ ਉੱਤੇ ਬਦਲਾਅ ਲਾਗੂ ਹੋਣਗੇ।</string>
-    <string name="sleep_timer_end_current_song_description">ਸਲੀਪ ਟਾਈਮਰ: ਮੌਜੂਦਾ ਗੀਤ ਦੇ ਅੰਤ ਵਿੱਚ</string>
     <string name="repeat_mode_description">ਦੁਹਰਾਓ: %1$s</string>
     <string name="statistics_plays_label">ਚਲਾਉਣ ਦੀ ਗਿਣਤੀ</string>
     <plurals name="statistics_plays">

@@ -117,7 +117,6 @@ import com.metrolist.shared.ui.components.PlayerLikeShareButtons
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.applySheetBackContentTransform
 import com.metrolist.shared.ui.components.applySheetBackTransform
-import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.rememberCaptionLyricsPositionState
@@ -624,13 +623,10 @@ private fun FullscreenControlsOverlay(
                                         2 -> RepeatMode.ALL
                                         else -> RepeatMode.OFF
                                     },
-                                onSleepTimerClick = onShowSleepTimer.takeIf { canControlPlayback },
-                                isSleepTimerActive = sleepTimerState.isActive,
-                                sleepTimerDisplay =
-                                    sleepTimerState.remainingMs
-                                        ?.takeIf { sleepTimerState.isActive }
-                                        ?.let(::formatSleepTimerRemaining),
-                                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                                onSleepTimerClick = null,
+                                isSleepTimerActive = false,
+                                sleepTimerDisplay = null,
+                                sleepTimerContentDescription = null,
                                 onSubtitleClick = onToggleSubtitle,
                                 isSubtitleActive = uiState.isSubtitleActive,
                                 onCastClick = onOpenCast.takeIf { canControlPlayback },

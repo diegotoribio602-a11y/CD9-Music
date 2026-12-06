@@ -96,7 +96,6 @@
     </plurals>
     <string name="undo">Visszavonás</string>
     <string name="lyrics_not_found">Dalszöveg nem található</string>
-    <string name="sleep_timer">Alvásidőzítő</string>
     <string name="error_unknown">Ismeretlen hiba</string>
     <string name="action_like">Tetszik</string>
     <string name="repeat_mode_off">Ismétlés kikapcsolva</string>
@@ -343,7 +342,6 @@
     <string name="window_maximize">Teljes méret</string>
     <string name="window_restore">Ablak visszaállítása</string>
     <string name="equalizer_stream_unavailable">A hangszínszabályzó és az előerősítő nem érhető el ennél az adatfolyamnál. A módosítások egy támogatott dal lejátszásakor lépnek érvénybe.</string>
-    <string name="sleep_timer_end_current_song_description">Alvásidőzítő: az aktuális dal vége</string>
     <string name="repeat_mode_description">Ismétlés: %1$s</string>
     <string name="statistics_plays_label">Lejátszások</string>
     <plurals name="statistics_plays">

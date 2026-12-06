@@ -175,7 +175,6 @@ import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.seek_feedback_description
 import com.metrolist.shared.generated.resources.seek_feedback_seconds
 import com.metrolist.shared.generated.resources.share
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.switch_to_audio
@@ -204,7 +203,6 @@ import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.PopupVisibility
-import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.VintageAudioVideoModeSwitcher
 import com.metrolist.shared.ui.components.VintageClassicActionButtons
 import com.metrolist.shared.ui.components.VintageClassicBottomBar
@@ -213,7 +211,6 @@ import com.metrolist.shared.ui.components.VintageClassicControlsText
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.adjacentArtworkUrls
 import com.metrolist.shared.ui.components.focusOutline
-import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsContrastScrim
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
@@ -579,7 +576,6 @@ fun PlayerScreen(
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
-    var showSleepTimerDialog by remember { mutableStateOf(false) }
     var showLyricsMenu by remember { mutableStateOf(false) }
     var showLyricsOffsetEditor by rememberSaveable(currentSong?.id) { mutableStateOf(false) }
     val hapticManager = rememberMetrolistHaptics()
@@ -1244,7 +1240,7 @@ fun PlayerScreen(
                                 onAltShareSong = { copyDisplayedSongLink() },
                                 onToggleFullscreen = viewModel::toggleFullscreen,
                                 onShowPlayerMenu = { showPlayerMenu = true },
-                                onShowSleepTimer = { showSleepTimerDialog = true },
+                                onShowSleepTimer = {},
                                 onOpenCast = openCastDialog,
                                 isCasting = castState.isConnected,
                                 isBuffering = castState.isBuffering,
@@ -1271,7 +1267,7 @@ fun PlayerScreen(
                                     onNavigateToArtist = onNavigateToArtist,
                                     onNavigateToAlbum = onNavigateToAlbum,
                                     sleepTimerState = sleepTimerState,
-                                    onShowSleepTimer = { showSleepTimerDialog = true },
+                                    onShowSleepTimer = {},
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = { queueSheetState.expandSoft() },
                                     onShowPlayerMenu = { showPlayerMenu = true },
@@ -1318,7 +1314,7 @@ fun PlayerScreen(
                                     onNavigateToArtist = onNavigateToArtist,
                                     onNavigateToAlbum = onNavigateToAlbum,
                                     sleepTimerState = sleepTimerState,
-                                    onShowSleepTimer = { showSleepTimerDialog = true },
+                                    onShowSleepTimer = {},
                                     onShowLyricsMenu = { showLyricsMenu = true },
                                     onOpenQueue = { queueSheetState.expandSoft() },
                                     onShowPlayerMenu = { showPlayerMenu = true },
@@ -2301,22 +2297,11 @@ fun PlayerScreen(
                                     if (playerType == PlayerType.CLASSIC) {
                                         VintageClassicBottomBar(
                                             queueText = stringResource(Res.string.queue),
-                                            sleepTimerText = stringResource(Res.string.sleep_timer),
-                                            sleepTimerRemaining =
-                                                sleepTimerState.remainingMs
-                                                    ?.takeIf { sleepTimerState.isActive }
-                                                    ?.let(::formatSleepTimerRemaining),
-                                            isSleepTimerEnabled = sleepTimerState.isActive,
-                                            sleepTimerDescription = sleepTimerContentDescription(sleepTimerState),
-                                            onSleepTimerClick =
-                                                if (!isListenTogetherGuest) {
-                                                    {
-                                                        hapticManager.perform(HapticEvent.PRESS)
-                                                        showSleepTimerDialog = true
-                                                    }
-                                                } else {
-                                                    null
-                                                },
+                                            sleepTimerText = "",
+                                            sleepTimerRemaining = null,
+                                            isSleepTimerEnabled = false,
+                                            sleepTimerDescription = "",
+                                            onSleepTimerClick = null,
                                             lyricsText = stringResource(Res.string.lyrics),
                                             onQueueClick = {
                                                 hapticManager.perform(HapticEvent.PRESS)
@@ -2332,7 +2317,7 @@ fun PlayerScreen(
                                     } else {
                                         PlayerBottomControls(
                                             sleepTimerState = sleepTimerState,
-                                            onShowSleepTimer = { showSleepTimerDialog = true },
+                                            onShowSleepTimer = {},
                                             isShuffleOn = isShuffleOn,
                                             onToggleShuffle = viewModel::toggleShuffle,
                                             repeatMode = repeatMode,
@@ -2386,7 +2371,7 @@ fun PlayerScreen(
                                                     session = queueSession,
                                                     viewModel = viewModel,
                                                     onClose = { queueSheetState.collapseSoft() },
-                                                    onShowSleepTimer = { showSleepTimerDialog = true },
+                                                    onShowSleepTimer = {},
                                                     onNavigateToAlbum = { albumId ->
                                                         queueSheetState.collapseSoft()
                                                         onNavigateToAlbum(albumId)
@@ -2469,7 +2454,7 @@ fun PlayerScreen(
                                             session = queueSession,
                                             viewModel = viewModel,
                                             onClose = { queueSheetState.collapseSoft() },
-                                            onShowSleepTimer = { showSleepTimerDialog = true },
+                                            onShowSleepTimer = {},
                                             onNavigateToAlbum = { albumId ->
                                                 queueSheetState.collapseSoft()
                                                 onNavigateToAlbum(albumId)
@@ -2512,17 +2497,6 @@ fun PlayerScreen(
                         platform.SongDetailsSheet(viewModel = viewModel, onDismiss = { showSongDetails = false })
                     }
 
-                    PopupVisibility(visible = showSleepTimerDialog) {
-                        SleepTimerDialog(
-                            state = sleepTimerState,
-                            onDismiss = { showSleepTimerDialog = false },
-                            onStart = { durationMs, fadeOut, finishCurrentSong ->
-                                playerConnection?.startSleepTimer(durationMs, fadeOut, finishCurrentSong)
-                            },
-                            onStopAfterCurrentSong = { fadeOut -> playerConnection?.stopAfterCurrentSong(fadeOut) },
-                            onCancelTimer = { playerConnection?.cancelSleepTimer() },
-                        )
-                    }
 
                     PopupVisibility(visible = showLyricsMenu) {
                         platform.LyricsMenu(

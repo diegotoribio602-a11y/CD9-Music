@@ -98,7 +98,6 @@
     </plurals>
     <string name="undo">Адрабіць</string>
     <string name="lyrics_not_found">Тэкст песні не знойдзены</string>
-    <string name="sleep_timer">Таймер рэжыму сну</string>
     <string name="error_unknown">Невядомая памылка</string>
     <string name="action_like">Упадабаць</string>
     <string name="repeat_mode_off">Рэжым паўтору выключаны</string>
@@ -318,7 +317,6 @@
     <string name="window_maximize">Разгарнуць</string>
     <string name="window_restore">Аднавіць памер акна</string>
     <string name="equalizer_stream_unavailable">Эквалайзер і папярэдні ўзмацняльнік недаступныя для гэтага патоку. Змены ўжывуцца пры прайграванні трэка, які падтрымліваецца.</string>
-    <string name="sleep_timer_end_current_song_description">Таймер рэжыму сну: канец бягучай песні</string>
     <string name="repeat_mode_description">Паўтор: %1$s</string>
     <string name="statistics_plays_label">Праслухоўванні</string>
     <plurals name="statistics_plays">

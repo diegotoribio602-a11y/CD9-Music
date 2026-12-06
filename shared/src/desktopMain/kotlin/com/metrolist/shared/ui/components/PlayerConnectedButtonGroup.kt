@@ -78,7 +78,6 @@ import com.metrolist.shared.generated.resources.lyrics
 import com.metrolist.shared.generated.resources.open_miniplayer
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.shuffle
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.subtitles
 import com.metrolist.shared.generated.resources.video_viewer
 import com.metrolist.shared.generated.resources.volume
@@ -169,7 +168,7 @@ actual fun PlayerConnectedButtonGroup(
             onSleepTimerClick?.let {
                 PlayerControlAction(
                     MetrolistIcons.Outlined.Bedtime,
-                    sleepTimerContentDescription ?: stringResource(Res.string.sleep_timer),
+                    sleepTimerContentDescription ?: "",
                     it,
                     isSleepTimerActive,
                     text = sleepTimerDisplay,

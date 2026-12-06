@@ -413,15 +413,17 @@ internal fun migrateLegacySettings(settings: KmpSettings) {
 /**
  * One-time CD9 Music safety migration for installs created before 2.1.5.
  *
- * Older defaults could leave playback stopped after a stream failure and stop
- * active music when the app was removed from Recents. Apply the safer values
+ * Older defaults could leave playback stopped after a stream failure and keep
+ * music playing when the app was removed from Recents. Diego quiere que al
+ * quitarla de Recientes la musica se detenga y al reabrir aparezca la ultima
+ * cancion, la cola y la posicion. Apply the safer values
  * once, including when the old defaults were already stored, then respect any
  * later choice Diego makes in Settings.
  */
 private fun migrateCD9PlaybackSafetyDefaults(settings: KmpSettings) {
     if (settings.readBooleanOrNull(CD9_PLAYBACK_SAFETY_MIGRATION_KEY) == true) return
     settings.putBoolean("autoSkipNextOnError", true)
-    settings.putBoolean("stopMusicOnTaskClear", false)
+    settings.putBoolean("stopMusicOnTaskClear", true)
     settings.putBoolean(CD9_PLAYBACK_SAFETY_MIGRATION_KEY, true)
 }
 

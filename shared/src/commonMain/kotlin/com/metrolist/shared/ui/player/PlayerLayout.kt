@@ -123,7 +123,6 @@ import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.repeat
 import com.metrolist.shared.generated.resources.share
-import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.small_album_art
 import com.metrolist.shared.generated.resources.song
 import com.metrolist.shared.generated.resources.unknown
@@ -154,7 +153,6 @@ import com.metrolist.shared.ui.components.VintageClassicControls
 import com.metrolist.shared.ui.components.VintageClassicControlsText
 import com.metrolist.shared.ui.components.VintagePlayerControls
 import com.metrolist.shared.ui.components.VintagePlayerControlsText
-import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.lyrics.ActiveLyricsLineContent
 import com.metrolist.shared.ui.components.lyrics.LyricsOffsetEditor
 import com.metrolist.shared.ui.components.lyrics.LyricsView
@@ -961,22 +959,11 @@ internal fun LandscapePlayerContent(
                 if (isClassic) {
                     VintageClassicBottomBar(
                         queueText = stringResource(Res.string.queue),
-                        sleepTimerText = stringResource(Res.string.sleep_timer),
-                        sleepTimerRemaining =
-                            sleepTimerState.remainingMs
-                                ?.takeIf { sleepTimerState.isActive }
-                                ?.let(::formatSleepTimerRemaining),
-                        isSleepTimerEnabled = sleepTimerState.isActive,
-                        sleepTimerDescription = sleepTimerContentDescription(sleepTimerState),
-                        onSleepTimerClick =
-                            if (!isListenTogetherGuest) {
-                                {
-                                    hapticManager.perform(HapticEvent.PRESS)
-                                    onShowSleepTimer()
-                                }
-                            } else {
-                                null
-                            },
+                        sleepTimerText = "",
+                        sleepTimerRemaining = null,
+                        isSleepTimerEnabled = false,
+                        sleepTimerDescription = "",
+                        onSleepTimerClick = null,
                         lyricsText = stringResource(Res.string.lyrics),
                         onQueueClick = {
                             hapticManager.perform(HapticEvent.PRESS)
@@ -1033,21 +1020,10 @@ internal fun LandscapePlayerContent(
                                     2 -> RepeatMode.ALL
                                     else -> RepeatMode.OFF
                                 },
-                            onSleepTimerClick =
-                                if (!isListenTogetherGuest) {
-                                    {
-                                        hapticManager.perform(HapticEvent.PRESS)
-                                        onShowSleepTimer()
-                                    }
-                                } else {
-                                    null
-                                },
-                            isSleepTimerActive = sleepTimerState.isActive,
-                            sleepTimerDisplay =
-                                sleepTimerState.remainingMs
-                                    ?.takeIf { sleepTimerState.isActive }
-                                    ?.let(::formatSleepTimerRemaining),
-                            sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                            onSleepTimerClick = null,
+                            isSleepTimerActive = false,
+                            sleepTimerDisplay = null,
+                            sleepTimerContentDescription = null,
                             touchTarget = if (compactHeight) 36.dp else 40.dp,
                         )
 

@@ -96,7 +96,6 @@
     </plurals>
     <string name="undo">പഴയപടിയാക്കുക</string>
     <string name="lyrics_not_found">വരികൾ കണ്ടുപിടിക്കാനായില്ല</string>
-    <string name="sleep_timer">ഉറക്കസമയം</string>
     <string name="error_unknown">അറിയാത്ത പിശക്</string>
     <string name="action_like">ലൈക്ക്</string>
     <string name="repeat_mode_off">റിപീറ്റ് മോഡ് ഓഫ്</string>
@@ -331,7 +330,6 @@
     <string name="window_maximize">വലുതാക്കുക</string>
     <string name="window_restore">വിൻഡോ പഴയ വലുപ്പത്തിലാക്കുക</string>
     <string name="equalizer_stream_unavailable">ഈ സ്ട്രീമിന് ഇക്വലൈസറും പ്രീആംപും ലഭ്യമല്ല. പിന്തുണയ്ക്കുന്ന പാട്ട് പ്ലേ ചെയ്യുമ്പോൾ മാറ്റങ്ങൾ ബാധകമാകും.</string>
-    <string name="sleep_timer_end_current_song_description">ഉറക്കസമയം: ഇപ്പോഴത്തെ പാട്ടിന്റെ അവസാനം</string>
     <string name="repeat_mode_description">ആവർത്തനം: %1$s</string>
     <string name="statistics_plays_label">പ്ലേ ചെയ്ത തവണകൾ</string>
     <plurals name="statistics_plays">

@@ -119,12 +119,6 @@
     </plurals>
     <string name="undo">Ipawalang-bisa</string>
     <string name="lyrics_not_found">Hindi mahanap ang liriko</string>
-    <string name="sleep_timer">Oras ng pagtulog</string>
-    <string name="sleep_timer_end_current_song">Sa katapusan ng kanta</string>
-    <string name="sleep_timer_fade_out">I-fade out ang audio</string>
-    <string name="sleep_timer_fade_out_enabled">Unti-unting hihina ang audio sa huling minuto.</string>
-    <string name="sleep_timer_remaining">Natitira: %1$s</string>
-    <string name="sleep_timer_cancel">Kanselahin</string>
     <string name="error_unknown">Hindi kilalang pagkakamali</string>
     <string name="action_like">I-like</string>
     <string name="repeat_mode_off">Nakapatay ang modong paulit-ulit</string>
@@ -1361,7 +1355,6 @@
     <string name="menu_download">I-download</string>
     <string name="menu_remove_download">Tanggalin ang download</string>
     <string name="menu_history">Kasaysayan</string>
-    <string name="sleep_timer_end_of_song">Sa katapusan ng kanta</string>
     <string name="sign_in_to_add_playlists">Mag-sign in para magdagdag sa mga playlist</string>
     <string name="stats_for_nerds">Stats para sa mga nerds</string>
     <string name="copy_debug_info">I-kopya ang debug info</string>
@@ -1841,7 +1834,6 @@
     <string name="window_maximize">Lakihan</string>
     <string name="window_restore">Ibalik ang laki ng window</string>
     <string name="equalizer_stream_unavailable">Hindi magagamit ang equalizer at preamp para sa stream na ito. Ilalapat ang mga pagbabago kapag may tumugtog na suportadong kanta.</string>
-    <string name="sleep_timer_end_current_song_description">Oras ng pagtulog: pagtatapos ng kasalukuyang kanta</string>
     <string name="repeat_mode_description">Ulitin: %1$s</string>
     <string name="statistics_plays_label">Mga pagpatugtog</string>
     <plurals name="statistics_plays">

@@ -96,7 +96,6 @@
     </plurals>
     <string name="undo">செயல்தவிர்</string>
     <string name="lyrics_not_found">வரிகள் காணப்படவில்லை</string>
-    <string name="sleep_timer">தூக்க நேரங்குறிகருவி</string>
     <string name="error_unknown">தெரியாத பிழை</string>
     <string name="action_like">விரும்பு</string>
     <string name="repeat_mode_off">மீண்டும் இயக்கும் பயன்முறை முடக்கப்பட்டுள்ளது</string>
@@ -331,7 +330,6 @@
     <string name="window_maximize">பெரிதாக்கு</string>
     <string name="window_restore">சாளர அளவை மீட்டமை</string>
     <string name="equalizer_stream_unavailable">இந்த ஓடைக்குச் சமநிலைப்படுத்தியும் முன்பெருக்கியும் கிடைக்கவில்லை. ஆதரிக்கப்படும் பாடல் இயங்கும்போது மாற்றங்கள் செயல்படும்.</string>
-    <string name="sleep_timer_end_current_song_description">தூக்க நேரங்குறிகருவி: தற்போதைய பாடலின் முடிவு</string>
     <string name="repeat_mode_description">மீண்டும் இயக்கு: %1$s</string>
     <string name="statistics_plays_label">இயக்கிய முறைகள்</string>
     <plurals name="statistics_plays">

@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">Pehle jaisa kare</string>
     <string name="lyrics_not_found">Lyrics nahi mile</string>
-    <string name="sleep_timer">Sone ki timer</string>
-    <string name="sleep_timer_end_current_song">Chal rahe gaane ka ant</string>
-    <string name="sleep_timer_fade_out">Audio dheere-dheere kam hona</string>
-    <string name="sleep_timer_fade_out_enabled">Audio ant ke minute me dheere-dheere kam hoga.</string>
-    <string name="sleep_timer_remaining">Bache hue: %1$s</string>
-    <string name="sleep_timer_cancel">Timer chhod de</string>
     <string name="error_unknown">Anjaan galti</string>
     <string name="action_like">Pasand</string>
     <string name="repeat_mode_off">Dohrane wali mode band kare</string>
@@ -765,7 +759,6 @@
     <string name="window_maximize">Sabse bada karein</string>
     <string name="window_restore">Khidki ka purana aakar laayein</string>
     <string name="equalizer_stream_unavailable">Samaan karne wala aur preamp is stream ke liye uplabdh nahi hain. Badlav tab laagu honge jab koi samarthit gaana chalega.</string>
-    <string name="sleep_timer_end_current_song_description">Sone ki timer: maujooda gaane ke ant mein</string>
     <string name="repeat_mode_description">Dohrana: %1$s</string>
     <string name="statistics_plays_label">Baar suna gaya</string>
     <plurals name="statistics_plays">

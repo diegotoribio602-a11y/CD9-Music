@@ -108,7 +108,6 @@
     </plurals>
     <string name="undo">Скасувати</string>
     <string name="lyrics_not_found">Текст пісні не знайдено</string>
-    <string name="sleep_timer">Таймер сну</string>
     <string name="error_unknown">Невідома помилка</string>
     <string name="action_like">Поставити «Подобається»</string>
     <string name="repeat_mode_off">Вимкнути повторення</string>
@@ -357,7 +356,6 @@
     <string name="window_maximize">Розгорнути</string>
     <string name="window_restore">Відновити розмір вікна</string>
     <string name="equalizer_stream_unavailable">Еквалайзер і попередній підсилювач недоступні для цього потоку. Зміни застосуються під час відтворення підтримуваного треку.</string>
-    <string name="sleep_timer_end_current_song_description">Таймер сну: до кінця поточного треку</string>
     <string name="repeat_mode_description">Повторення: %1$s</string>
     <string name="statistics_plays_label">Прослуховування</string>
     <plurals name="statistics_plays">

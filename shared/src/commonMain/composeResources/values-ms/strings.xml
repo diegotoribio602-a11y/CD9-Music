@@ -111,12 +111,6 @@
     </plurals>
     <string name="undo">Buat asal</string>
     <string name="lyrics_not_found">Lirik tidak ditemui</string>
-    <string name="sleep_timer">Pemasa tidur</string>
-    <string name="sleep_timer_end_current_song">Tamat lagu semasa</string>
-    <string name="sleep_timer_fade_out">Audio pudar</string>
-    <string name="sleep_timer_fade_out_enabled">Audio akan pudar pada minit terakhir</string>
-    <string name="sleep_timer_remaining">Baki: %1$s</string>
-    <string name="sleep_timer_cancel">Batalkan pemasa</string>
     <string name="error_unknown">Ralat tidak diketahui</string>
     <string name="action_like">Suka</string>
     <string name="repeat_mode_off">Mod ulangan dimatikan</string>
@@ -1020,7 +1014,6 @@
     <string name="window_maximize">Maksimumkan</string>
     <string name="window_restore">Pulihkan tetingkap</string>
     <string name="equalizer_stream_unavailable">Penyama dan prapenguat tidak tersedia untuk strim ini. Perubahan digunakan apabila lagu yang disokong dimainkan.</string>
-    <string name="sleep_timer_end_current_song_description">Pemasa tidur: penghujung lagu semasa</string>
     <string name="repeat_mode_description">Ulang: %1$s</string>
     <string name="statistics_plays_label">Main balik</string>
     <plurals name="statistics_plays">

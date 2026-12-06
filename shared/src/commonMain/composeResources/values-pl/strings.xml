@@ -135,12 +135,6 @@
     </plurals>
     <string name="undo">Cofnij</string>
     <string name="lyrics_not_found">Nie znaleziono tekstu</string>
-    <string name="sleep_timer">Wyłącznik czasowy</string>
-    <string name="sleep_timer_end_current_song">Koniec bieżącego utworu</string>
-    <string name="sleep_timer_fade_out">Wyciszaj w ostatniej minucie</string>
-    <string name="sleep_timer_fade_out_enabled">Dźwięk będzie stopniowo wyciszany w ciągu ostatniej minuty.</string>
-    <string name="sleep_timer_remaining">Pozostało: %1$s</string>
-    <string name="sleep_timer_cancel">Zatrzymaj</string>
     <string name="error_unknown">Nieznany błąd</string>
     <string name="action_like">Polub</string>
     <string name="repeat_mode_off">Powtarzanie wyłączone</string>
@@ -1437,7 +1431,6 @@
     <string name="menu_download">Pobierz</string>
     <string name="menu_remove_download">Usuń pobrany utwór</string>
     <string name="menu_history">Historia</string>
-    <string name="sleep_timer_end_of_song">Po zakończeniu utworu</string>
     <string name="sign_in_to_add_playlists">Zaloguj się, aby dodać do playlist</string>
     <string name="sign_in">Zaloguj się</string>
     <string name="stats_for_nerds">Statystyki dla nerdów</string>
@@ -2154,7 +2147,6 @@
     <string name="window_maximize">Maksymalizuj</string>
     <string name="window_restore">Przywróć okno</string>
     <string name="equalizer_stream_unavailable">Korektor i przedwzmacniacz są niedostępne dla tego strumienia. Zmiany zostaną zastosowane podczas odtwarzania obsługiwanego utworu.</string>
-    <string name="sleep_timer_end_current_song_description">Wyłącznik czasowy: koniec bieżącego utworu</string>
     <string name="repeat_mode_description">Powtarzanie: %1$s</string>
     <string name="statistics_plays_label">Odtworzenia</string>
     <plurals name="statistics_plays">
@@ -2487,17 +2479,12 @@
     <string name="settings_player_layout_summary">Zmień rozmieszczenie grafik i elementów sterowania odtwarzaniem</string>
     <string name="settings_filter_q_summary">Q określa szerokość lub rezonans wybranego filtra</string>
     <string name="lyrics_song_artist">Wykonawca utworu</string>
-    <string name="sleep_timer_hour">Godzina</string>
-    <string name="sleep_timer_minute">Minuta</string>
-    <string name="sleep_timer_advanced_options">Zaawansowane opcje</string>
-    <string name="sleep_timer_set_default">Ustaw jako domyślne</string>
     <string name="lyrics_capability_line_syllable">Wersy i sylaby</string>
     <string name="lyrics_capability_line_syllable_unsynced">Wersy, sylaby i tekst niesynchronizowany</string>
     <string name="lyrics_capability_line_unsynced">Wersy i tekst niesynchronizowany</string>
     <string name="lyrics_capability_line">Wersy</string>
     <string name="lyrics_capability_unsynced">Niesynchronizowany</string>
     <string name="lyrics_youtube_captions">Napisy YouTube</string>
-    <string name="sleep_timer_finish_current_song">Dokończ bieżący utwór po upływie czasu</string>
     <string name="appearance_floating_bottom_nav">Pływający pasek nawigacyjny</string>
     <string name="appearance_floating_bottom_nav_description">Wyświetla pływający pasek nad systemowym obszarem nawigacji. Zawiera sekcje Strona główna, Biblioteka oraz osobny przycisk Szukaj.</string>
     <string name="lyrics_active_by_real_timing">Wyróżniaj tekst według znaczników czasu</string>

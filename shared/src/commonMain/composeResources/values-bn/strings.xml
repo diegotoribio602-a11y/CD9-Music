@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">বাতিল করুন</string>
     <string name="lyrics_not_found">গানের লিরিক পাওয়া যায়নি</string>
-    <string name="sleep_timer">স্লীপ টাইমার</string>
-    <string name="sleep_timer_end_current_song">বর্তমান গানের শেষে</string>
-    <string name="sleep_timer_fade_out">অডিও ফেড আউট</string>
-    <string name="sleep_timer_fade_out_enabled">শেষ ১ মিনিটে অডিও ফেড আউট হবে।</string>
-    <string name="sleep_timer_remaining">বাকি: %1$s</string>
-    <string name="sleep_timer_cancel">টাইমার বাতিল করুন</string>
     <string name="error_unknown">আননোন ইরর</string>
     <string name="action_like">লাইক</string>
     <string name="repeat_mode_off">রিপিট অফ</string>
@@ -388,7 +382,6 @@
     <string name="window_maximize">উইন্ডো বড় করুন</string>
     <string name="window_restore">উইন্ডো আগের আকারে আনুন</string>
     <string name="equalizer_stream_unavailable">এই স্ট্রিমে অডিও টিউনার ও প্রিঅ্যাম্প ব্যবহার করা যায় না। সমর্থিত গান চললে পরিবর্তনগুলো প্রয়োগ হবে।</string>
-    <string name="sleep_timer_end_current_song_description">স্লীপ টাইমার: বর্তমান গানের শেষে</string>
     <string name="repeat_mode_description">রিপিট: %1$s</string>
     <string name="statistics_plays_label">শোনার সংখ্যা</string>
     <plurals name="statistics_plays">

@@ -128,12 +128,6 @@
     </plurals>
     <string name="undo">Desfés</string>
     <string name="lyrics_not_found">No s’ha trobat la lletra</string>
-    <string name="sleep_timer">Temporitzador d’aturada</string>
-    <string name="sleep_timer_end_current_song">Fi de la cançó actual</string>
-    <string name="sleep_timer_fade_out">Atenua l’àudio durant l’últim minut</string>
-    <string name="sleep_timer_fade_out_enabled">L’àudio s’atenuarà durant l’últim minut.</string>
-    <string name="sleep_timer_remaining">Temps restant: %1$s</string>
-    <string name="sleep_timer_cancel">Cancel·la el temporitzador</string>
     <string name="error_unknown">Error desconegut</string>
     <string name="action_like">M’agrada</string>
     <string name="repeat_mode_off">Mode de repetició desactivat</string>
@@ -1387,7 +1381,6 @@
     <string name="menu_download">Descarregar</string>
     <string name="menu_remove_download">Eliminar descàrrega</string>
     <string name="menu_history">Historial</string>
-    <string name="sleep_timer_end_of_song">Fi de la cançó actual</string>
     <string name="sign_in_to_add_playlists">Inicia sessió per afegir a les llistes de reproducció</string>
     <string name="sign_in">Inicia sessió</string>
     <string name="stats_for_nerds">Estadístiques per als experts</string>
@@ -2090,7 +2083,6 @@
     <string name="window_maximize">Maximitza</string>
     <string name="window_restore">Restaura la finestra</string>
     <string name="equalizer_stream_unavailable">L’equalitzador i el preamplificador no estan disponibles per a aquest flux. Els canvis s’aplicaran quan es reprodueixi una cançó compatible.</string>
-    <string name="sleep_timer_end_current_song_description">Temporitzador d’aturada: final de la cançó actual</string>
     <string name="repeat_mode_description">Repetició: %1$s</string>
     <string name="statistics_plays_label">Reproduccions</string>
     <plurals name="statistics_plays">
@@ -2234,11 +2226,6 @@
     <string name="lyrics_capability_line">Línia</string>
     <string name="lyrics_capability_unsynced">Sense sincronitzar</string>
     <string name="lyrics_youtube_captions">Subtítols de YouTube</string>
-    <string name="sleep_timer_hour">Hora</string>
-    <string name="sleep_timer_minute">Minut</string>
-    <string name="sleep_timer_advanced_options">Opcions avançades</string>
-    <string name="sleep_timer_finish_current_song">Quan s’esgoti el temporitzador, espera que acabi la cançó actual abans d’aturar la reproducció</string>
-    <string name="sleep_timer_set_default">Estableix com a predeterminat</string>
     <plurals name="queue_track_count_duration">
         <item quantity="one">%1$d cançó · %2$s</item>
         <item quantity="many">%1$d cançons · %2$s</item>

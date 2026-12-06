@@ -135,12 +135,6 @@
     </plurals>
     <string name="undo">Zrušit</string>
     <string name="lyrics_not_found">Texty nenalezeny</string>
-    <string name="sleep_timer">Časovač spánku</string>
-    <string name="sleep_timer_end_current_song">Konec současné skladby</string>
-    <string name="sleep_timer_fade_out">Postupné doznívání v poslední minutě</string>
-    <string name="sleep_timer_fade_out_enabled">Zvuk se postupně zeslabí při poslední minutě.</string>
-    <string name="sleep_timer_remaining">Zbývající: %1$s</string>
-    <string name="sleep_timer_cancel">Zrušit časovač</string>
     <string name="error_unknown">Neznámá chyba</string>
     <string name="action_like">Oblíbené</string>
     <string name="repeat_mode_off">Režim opakování vypnut</string>
@@ -1431,7 +1425,6 @@
     <string name="menu_download">Stáhnout</string>
     <string name="menu_remove_download">Odstranit ze stažených</string>
     <string name="menu_history">Historie</string>
-    <string name="sleep_timer_end_of_song">Konec současné skladby</string>
     <string name="sign_in_to_add_playlists">Přihlaste se abyste mohl přidat do playlistu</string>
     <string name="sign_in">Přihlásit se</string>
     <string name="stats_for_nerds">Statistiky pro experty</string>
@@ -2153,7 +2146,6 @@
     <string name="window_maximize">Maximalizovat</string>
     <string name="window_restore">Obnovit velikost okna</string>
     <string name="equalizer_stream_unavailable">Ekvalizér a předzesilovač nejsou pro tento stream dostupné. Změny se projeví při přehrávání podporované skladby.</string>
-    <string name="sleep_timer_end_current_song_description">Časovač spánku: konec aktuální skladby</string>
     <string name="repeat_mode_description">Opakování: %1$s</string>
     <string name="statistics_plays_label">Přehrání</string>
     <plurals name="statistics_plays">
@@ -2293,11 +2285,6 @@
     <string name="lyrics_capability_line">Řádek</string>
     <string name="lyrics_capability_unsynced">Nesynchronizované</string>
     <string name="lyrics_youtube_captions">YouTube titulky</string>
-    <string name="sleep_timer_hour">Hodina</string>
-    <string name="sleep_timer_minute">Minuta</string>
-    <string name="sleep_timer_advanced_options">Pokročilé možnosti</string>
-    <string name="sleep_timer_finish_current_song">Zastavit časovač na konci aktuální skladby, když časovač skončí</string>
-    <string name="sleep_timer_set_default">Nastavit jako výchozí</string>
     <string name="lyrics_curated_by">(předloženo uživatelem %1$s)</string>
     <string name="hide_from_home">Skrýt z Domovské stránky</string>
     <string name="hidden_from_home">%1$s skryto z Domovské stránky</string>

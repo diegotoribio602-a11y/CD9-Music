@@ -149,12 +149,6 @@
     </plurals>
     <string name="undo">تراجع</string>
     <string name="lyrics_not_found">لم يتم العثور على كلمات</string>
-    <string name="sleep_timer">مؤقت النوم</string>
-    <string name="sleep_timer_end_current_song">نهايه الأغنية الحالية</string>
-    <string name="sleep_timer_fade_out">تخفيت الصوت تدريجياً</string>
-    <string name="sleep_timer_fade_out_enabled">سيتم تخفيت الصوت في الدقيقة الأخيرة</string>
-    <string name="sleep_timer_remaining">تبقى: %1$s</string>
-    <string name="sleep_timer_cancel">إلغاء مؤقِت النوم</string>
     <string name="error_unknown">خطأ غير معروف</string>
     <string name="action_like">أعجبتني</string>
     <string name="repeat_mode_off">وضع التكرار موقف</string>
@@ -450,7 +444,6 @@
     <string name="window_maximize">تكبير</string>
     <string name="window_restore">استعادة حجم النافذة</string>
     <string name="equalizer_stream_unavailable">موازن الصوت والتضخيم المسبق غير متاحين لهذا البث. تُطبّق التغييرات عند تشغيل مقطع مدعوم.</string>
-    <string name="sleep_timer_end_current_song_description">مؤقت النوم: نهاية الأغنية الحالية</string>
     <string name="repeat_mode_description">التكرار: %1$s</string>
     <string name="statistics_plays_label">مرات التشغيل</string>
     <plurals name="statistics_plays">

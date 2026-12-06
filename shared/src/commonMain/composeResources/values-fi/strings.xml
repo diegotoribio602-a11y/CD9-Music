@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">Kumoa</string>
     <string name="lyrics_not_found">Sanoitusta ei löytynyt</string>
-    <string name="sleep_timer">Uniajastin</string>
-    <string name="sleep_timer_end_current_song">Nykyisen kappaleen loppu</string>
-    <string name="sleep_timer_fade_out">Uloshäivytä ääni viimeisen minuutin aikana</string>
-    <string name="sleep_timer_fade_out_enabled">Ääni häivytetään ulos viimeisen minuutin aikana.</string>
-    <string name="sleep_timer_remaining">Jäljellä: %1$s</string>
-    <string name="sleep_timer_cancel">Peru ajastin</string>
     <string name="error_unknown">Tuntematon virhe</string>
     <string name="action_like">Tykkää</string>
     <string name="repeat_mode_off">Toistotila pois päältä</string>
@@ -1415,7 +1409,6 @@
     <string name="menu_download">Lataa</string>
     <string name="menu_remove_download">Poista lataus</string>
     <string name="menu_history">Historia</string>
-    <string name="sleep_timer_end_of_song">Kappaleen loppu</string>
     <string name="sign_in_to_add_playlists">Kirjaudu sisään lisätäksesi tämän soittolistaan</string>
     <string name="sign_in">Kirjaudu sisään</string>
     <string name="stats_for_nerds">Tietoja nörteille</string>
@@ -2045,7 +2038,6 @@
     <string name="window_maximize">Suurenna</string>
     <string name="window_restore">Palauta ikkuna</string>
     <string name="equalizer_stream_unavailable">Taajuuskorjain ja esivahvistin eivät ole käytettävissä tälle suoratoistolle. Muutokset tulevat voimaan, kun tuettua kappaletta toistetaan.</string>
-    <string name="sleep_timer_end_current_song_description">Uniajastin: nykyisen kappaleen loppu</string>
     <string name="repeat_mode_description">Uudelleentoisto: %1$s</string>
     <string name="statistics_plays_label">Toistokerrat</string>
     <plurals name="statistics_plays">
@@ -2199,11 +2191,6 @@
     <string name="lyrics_capability_line">Rivit</string>
     <string name="lyrics_capability_unsynced">Synkronoimattomat sanoitukset</string>
     <string name="lyrics_youtube_captions">Youtube-tekstitykset</string>
-    <string name="sleep_timer_hour">Tunti</string>
-    <string name="sleep_timer_minute">Minuutti</string>
-    <string name="sleep_timer_advanced_options">Lisäasetukset</string>
-    <string name="sleep_timer_finish_current_song">Pysäytä ajastin vasta kappaleen lopussa, kun ajastin loppuu</string>
-    <string name="sleep_timer_set_default">Aseta oletukseksi</string>
     <string name="lyrics_curated_by">(Lisännyt %1$s)</string>
     <string name="player_canvas_desc">Toista Spotifyn ja Youtuben Canvas-videoita laajennetun soittimen taustana, kun mahdollista. Käyttää enemmän tallennustilaa ja dataa.</string>
     <string name="disable_animated_artwork_on_mobile_data">Älä näytä animoituja kansikuvia mobiilidataa käytettäessä</string>

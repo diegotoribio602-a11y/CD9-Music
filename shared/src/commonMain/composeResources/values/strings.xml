@@ -315,23 +315,11 @@
     <!-- Translators: Empty-state message for not found in the lyrics. -->
     <string name="lyrics_not_found">Lyrics not found</string>
     <!-- Translators: Label for sleep timer in the multiple app screens. -->
-    <string name="sleep_timer">Sleep timer</string>
     <!-- Translators: Label for end current song in the sleep timer. -->
-    <string name="sleep_timer_end_current_song">End of current song</string>
     <!-- Translators: Label for fade out in the sleep timer. -->
-    <string name="sleep_timer_fade_out">Fade out in final minute</string>
     <!-- Translators: Message explaining fade out enabled in the sleep timer. -->
-    <string name="sleep_timer_fade_out_enabled">Audio will fade during the final minute.</string>
     <!-- Translators: Label for remaining in the sleep timer. %1$s is the formatted time remaining. -->
-    <string name="sleep_timer_remaining">Remaining: %1$s</string>
     <!-- Translators: Imperative action label for cancel in the sleep timer. -->
-    <string name="sleep_timer_cancel">Cancel timer</string>
-    <string name="sleep_timer_separator" translatable="false">:</string>
-    <string name="sleep_timer_hour">Hour</string>
-    <string name="sleep_timer_minute">Minute</string>
-    <string name="sleep_timer_advanced_options">Advanced options</string>
-    <string name="sleep_timer_finish_current_song">Stop timer at end of current song when timer ends</string>
-    <string name="sleep_timer_set_default">Set as default</string>
     <!-- Translators: Error message about unknown in the multiple app screens. -->
     <string name="error_unknown">Unknown error</string>
     <!-- Translators: Heading for benchmark in the playback benchmark settings. -->
@@ -3778,7 +3766,6 @@
 
     <!-- Desktop: player / sleep timer -->
     <!-- Translators: Label for end of song in the sleep timer. -->
-    <string name="sleep_timer_end_of_song">End of song</string>
     <!-- Translators: Progress or status message for loading details; retained for translation compatibility but not currently referenced by app code. -->
     <!-- Translators: Imperative action label for sign in to add playlists in the add-to-playlist dialog. -->
     <string name="sign_in_to_add_playlists">Sign in to add to playlists</string>
@@ -5213,7 +5200,6 @@
     <string name="window_maximize">Maximize</string>
     <string name="window_restore">Restore window</string>
     <string name="equalizer_stream_unavailable">Equalizer and preamp are unavailable for this stream. Changes apply when a supported track plays.</string>
-    <string name="sleep_timer_end_current_song_description">Sleep timer: end of current song</string>
     <string name="repeat_mode_description">Repeat: %1$s</string>
     <string name="statistics_plays_label">Plays</string>
     <plurals name="statistics_plays">

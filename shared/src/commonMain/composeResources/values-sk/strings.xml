@@ -129,12 +129,6 @@
     </plurals>
     <string name="undo">Vrátiť späť</string>
     <string name="lyrics_not_found">Text piesne sa nenašiel</string>
-    <string name="sleep_timer">Časovač vypnutia</string>
-    <string name="sleep_timer_end_current_song">Koniec aktuálnej skladby</string>
-    <string name="sleep_timer_fade_out">Postupné stlmenie zvuku</string>
-    <string name="sleep_timer_fade_out_enabled">Zvuk počas poslednej minúty postupne zoslabne.</string>
-    <string name="sleep_timer_remaining">Zostáva: %1$s</string>
-    <string name="sleep_timer_cancel">Zrušiť časovač</string>
     <string name="error_unknown">Neznáma chyba</string>
     <string name="action_like">Páči sa mi</string>
     <string name="repeat_mode_off">Režim opakovania vypnutý</string>
@@ -829,7 +823,6 @@
     <string name="window_maximize">Maximalizovať</string>
     <string name="window_restore">Obnoviť okno</string>
     <string name="equalizer_stream_unavailable">Ekvalizér a predzosilňovač nie sú pre tento stream dostupné. Zmeny sa prejavia pri prehrávaní podporovanej skladby.</string>
-    <string name="sleep_timer_end_current_song_description">Časovač vypnutia: koniec aktuálnej skladby</string>
     <string name="repeat_mode_description">Opakovanie: %1$s</string>
     <string name="statistics_plays_label">Prehratia</string>
     <plurals name="statistics_plays">

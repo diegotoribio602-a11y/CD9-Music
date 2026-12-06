@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">Ongedaan maken</string>
     <string name="lyrics_not_found">Songtekst niet gevonden</string>
-    <string name="sleep_timer">Slaap timer</string>
-    <string name="sleep_timer_end_current_song">Einde van het huidige nummer</string>
-    <string name="sleep_timer_fade_out">Verzacht de muziek</string>
-    <string name="sleep_timer_fade_out_enabled">Het geluid wordt tijdens de laatste minuut geleidelijk zachter.</string>
-    <string name="sleep_timer_remaining">Resterend: %1$s</string>
-    <string name="sleep_timer_cancel">Timer annuleren</string>
     <string name="error_unknown">Onbekende fout</string>
     <string name="action_like">Leuk vinden</string>
     <string name="repeat_mode_off">Herhaalmodus uit</string>
@@ -1193,7 +1187,6 @@
     <string name="window_maximize">Maximaliseren</string>
     <string name="window_restore">Venster herstellen</string>
     <string name="equalizer_stream_unavailable">Equalizer en voorversterker zijn niet beschikbaar voor deze stream. Wijzigingen worden toegepast zodra een ondersteund nummer wordt afgespeeld.</string>
-    <string name="sleep_timer_end_current_song_description">Slaaptimer: einde van het huidige nummer</string>
     <string name="repeat_mode_description">Herhalen: %1$s</string>
     <string name="statistics_plays_label">Luisterbeurten</string>
     <plurals name="statistics_plays">

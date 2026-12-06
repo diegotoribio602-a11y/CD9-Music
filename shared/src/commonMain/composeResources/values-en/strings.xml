@@ -172,7 +172,6 @@
     <string name="window_maximize">Maximize</string>
     <string name="window_restore">Restore window</string>
     <string name="equalizer_stream_unavailable">Equalizer and preamp are unavailable for this stream. Changes apply when a supported track plays.</string>
-    <string name="sleep_timer_end_current_song_description">Sleep timer: end of current song</string>
     <string name="repeat_mode_description">Repeat: %1$s</string>
     <string name="statistics_plays_label">Plays</string>
     <plurals name="statistics_plays">

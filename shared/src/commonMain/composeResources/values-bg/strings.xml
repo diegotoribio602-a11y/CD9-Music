@@ -96,7 +96,6 @@
     </plurals>
     <string name="undo">Отмяна</string>
     <string name="lyrics_not_found">Текстът не е намерен</string>
-    <string name="sleep_timer">Таймер за заспиване</string>
     <string name="error_unknown">Неизвестна грешка</string>
     <string name="action_like">Харесай</string>
     <string name="repeat_mode_off">Режим на повторение е изключен</string>
@@ -343,7 +342,6 @@
     <string name="window_maximize">Увеличаване</string>
     <string name="window_restore">Възстановяване на прозореца</string>
     <string name="equalizer_stream_unavailable">Еквалайзерът и предусилвателят не са достъпни за този поток. Промените ще се приложат при възпроизвеждане на поддържана песен.</string>
-    <string name="sleep_timer_end_current_song_description">Таймер за заспиване: край на текущата песен</string>
     <string name="repeat_mode_description">Повторение: %1$s</string>
     <string name="statistics_plays_label">Слушания</string>
     <plurals name="statistics_plays">

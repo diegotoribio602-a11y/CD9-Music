@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">Pööra tegevus tagasi</string>
     <string name="lyrics_not_found">Laulusõnu ei leidu</string>
-    <string name="sleep_timer">Unetaimer</string>
-    <string name="sleep_timer_end_current_song">Praeguse laulu lõpp</string>
-    <string name="sleep_timer_fade_out">Hajuta heli välja viimase minuti jooksul</string>
-    <string name="sleep_timer_fade_out_enabled">Audio hajub välja viimase minuti jooksul.</string>
-    <string name="sleep_timer_remaining">Jäänud: %1$s</string>
-    <string name="sleep_timer_cancel">Katkesta taimer</string>
     <string name="error_unknown">Tundmatu viga</string>
     <string name="action_like">Meeldib</string>
     <string name="repeat_mode_off">Kordus pole kasutusel</string>
@@ -469,7 +463,6 @@
     <string name="window_maximize">Maksimeeri</string>
     <string name="window_restore">Taasta akna suurus</string>
     <string name="equalizer_stream_unavailable">Ekvalaiser ja eelvõimendi pole selle voo jaoks saadaval. Muudatused rakenduvad toetatud loo esitamisel.</string>
-    <string name="sleep_timer_end_current_song_description">Unetaimer: praeguse loo lõpp</string>
     <string name="repeat_mode_description">Kordus: %1$s</string>
     <string name="statistics_plays_label">Esituskorrad</string>
     <plurals name="statistics_plays">
@@ -587,11 +580,6 @@
     <string name="choose_from_library">Vali kogust</string>
     <string name="remove_custom_image">Eemalda kohandatud kaas</string>
     <string name="playlist_cover_update_failed">Ei saanud kaanepilti uuendada</string>
-    <string name="sleep_timer_hour">Tund</string>
-    <string name="sleep_timer_minute">Minut</string>
-    <string name="sleep_timer_advanced_options">Arenenud seaded</string>
-    <string name="sleep_timer_finish_current_song">Peata timer praeguse loo lõppus kui taimer lõppeb</string>
-    <string name="sleep_timer_set_default">Vali vaikeseadeks</string>
     <string name="player_canvas_desc">Mängi Spotify ja Youtube'i kanvase videosi laiendatud pleieri taga kui saadaval. Kasutab rohkem mäluruumi ja mobiilset andmesidet.</string>
     <string name="disable_animated_artwork_on_mobile_data">Keela animeeritud kaaned mobiilsel andmesidemel</string>
     <string name="disable_animated_artwork_on_mobile_data_desc">Näita seisvat kaant mobiilse andmesideme peal, isegi kui animatsioonid on vahemälus</string>

@@ -135,12 +135,6 @@
     </plurals>
     <string name="undo">Razveljavi</string>
     <string name="lyrics_not_found">Besedilo ni bilo najdeno</string>
-    <string name="sleep_timer">Časovnik za spanje</string>
-    <string name="sleep_timer_end_current_song">Konec trenutne skladbe</string>
-    <string name="sleep_timer_fade_out">Postopno utišanje zvoka</string>
-    <string name="sleep_timer_fade_out_enabled">Zvok bo v zadnji minuti pojenjal.</string>
-    <string name="sleep_timer_remaining">Preostanek: %1$s</string>
-    <string name="sleep_timer_cancel">Prekliči časovnik</string>
     <string name="error_unknown">Neznana napaka</string>
     <string name="action_like">Všečkaj</string>
     <string name="repeat_mode_off">Način ponavljanja izklopljen</string>
@@ -453,7 +447,6 @@
     <string name="window_maximize">Povečaj</string>
     <string name="window_restore">Obnovi okno</string>
     <string name="equalizer_stream_unavailable">Izenačevalnik in predojačevalnik za ta tok nista na voljo. Spremembe bodo veljale ob predvajanju podprte skladbe.</string>
-    <string name="sleep_timer_end_current_song_description">Časovnik spanja: konec trenutne skladbe</string>
     <string name="repeat_mode_description">Ponavljanje: %1$s</string>
     <string name="statistics_plays_label">Predvajanja</string>
     <plurals name="statistics_plays">

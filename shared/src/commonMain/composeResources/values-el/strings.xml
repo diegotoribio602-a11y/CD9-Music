@@ -101,7 +101,6 @@
     </plurals>
     <string name="undo">Αναίρεση</string>
     <string name="lyrics_not_found">Δεν βρέθηκαν στίχοι</string>
-    <string name="sleep_timer">Χρονοδιακόπτης ύπνου</string>
     <string name="error_unknown">Άγνωστο σφάλμα</string>
     <string name="action_like">Αγαπημένο</string>
     <string name="repeat_mode_off">Λειτουργία επανάληψης ανενεργό</string>
@@ -339,7 +338,6 @@
     <string name="window_maximize">Μεγιστοποίηση</string>
     <string name="window_restore">Επαναφορά παραθύρου</string>
     <string name="equalizer_stream_unavailable">Ο ισοσταθμιστής και ο προενισχυτής δεν είναι διαθέσιμοι για αυτή τη ροή. Οι αλλαγές εφαρμόζονται όταν αναπαράγεται ένα υποστηριζόμενο κομμάτι.</string>
-    <string name="sleep_timer_end_current_song_description">Χρονοδιακόπτης ύπνου: τέλος τρέχοντος τραγουδιού</string>
     <string name="repeat_mode_description">Επανάληψη: %1$s</string>
     <string name="statistics_plays_label">Αναπαραγωγές</string>
     <plurals name="statistics_plays">

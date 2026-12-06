@@ -90,7 +90,6 @@
     </plurals>
     <string name="undo">Hoàn tác</string>
     <string name="lyrics_not_found">Không tìm thấy lời bài hát</string>
-    <string name="sleep_timer">Hẹn giờ ngủ</string>
     <string name="error_unknown">Lỗi không xác định</string>
     <string name="action_like">Thích</string>
     <string name="repeat_mode_off">Tắt lặp lại</string>
@@ -336,7 +335,6 @@
     <string name="window_maximize">Phóng to</string>
     <string name="window_restore">Khôi phục cửa sổ</string>
     <string name="equalizer_stream_unavailable">Bộ chỉnh âm và bộ tiền khuếch đại không khả dụng cho luồng này. Các thay đổi sẽ được áp dụng khi phát bài hát được hỗ trợ.</string>
-    <string name="sleep_timer_end_current_song_description">Hẹn giờ ngủ: cuối bài hát hiện tại</string>
     <string name="repeat_mode_description">Lặp lại: %1$s</string>
     <string name="statistics_plays_label">Lượt phát</string>
     <plurals name="statistics_plays">
@@ -543,16 +541,6 @@
     <string name="edit_playlist_cover_note_wait">Sau khi chọn ảnh, hãy đợi một lát để ảnh bìa mới xuất hiện trong danh sách phát của bạn</string>
     <string name="remove_custom_image">Xóa ảnh tùy chỉnh</string>
     <string name="playlist_cover_update_failed">Không thể cập nhật ảnh bìa danh sách phát</string>
-    <string name="sleep_timer_end_current_song">Cuối bài hát hiện tại</string>
-    <string name="sleep_timer_fade_out">Giảm dần âm lượng trong phút cuối</string>
-    <string name="sleep_timer_fade_out_enabled">Âm thanh sẽ nhỏ dần trong phút cuối cùng.</string>
-    <string name="sleep_timer_remaining">Còn lại: %1$s</string>
-    <string name="sleep_timer_cancel">Hủy hẹn giờ</string>
-    <string name="sleep_timer_hour">Giờ</string>
-    <string name="sleep_timer_minute">Phút</string>
-    <string name="sleep_timer_advanced_options">Tùy chọn nâng cao</string>
-    <string name="sleep_timer_finish_current_song">Khi hết giờ, dừng ở cuối bài hát hiện tại</string>
-    <string name="sleep_timer_set_default">Đặt làm mặc định</string>
     <string name="up_next">Tiếp theo</string>
     <string name="queue_loading">Đang tải hàng đợi…</string>
     <string name="calculating">Đang tính toán…</string>
@@ -1826,7 +1814,6 @@
     <string name="menu_download">Tải xuống</string>
     <string name="menu_remove_download">Xóa tệp tải xuống</string>
     <string name="menu_history">Lịch sử</string>
-    <string name="sleep_timer_end_of_song">Cuối bài hát</string>
     <string name="sign_in_to_add_playlists">Đăng nhập để thêm vào danh sách phát</string>
     <string name="sign_in">Đăng nhập</string>
     <string name="stats_for_nerds">Thông số kỹ thuật</string>

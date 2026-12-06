@@ -127,12 +127,6 @@
     </plurals>
     <string name="undo">Deshacer</string>
     <string name="lyrics_not_found">No se ha encontrado la letra</string>
-    <string name="sleep_timer">Temporizador de apagado</string>
-    <string name="sleep_timer_end_current_song">Fin de la canción actual</string>
-    <string name="sleep_timer_fade_out">Atenuar el audio en el último minuto</string>
-    <string name="sleep_timer_fade_out_enabled">El audio se atenuará durante el último minuto.</string>
-    <string name="sleep_timer_remaining">Tiempo restante: %1$s</string>
-    <string name="sleep_timer_cancel">Cancelar temporizador</string>
     <string name="error_unknown">Error desconocido</string>
     <string name="action_like">Me gusta</string>
     <string name="repeat_mode_off">Repetición desactivada</string>
@@ -1399,7 +1393,6 @@
     <string name="menu_download">Descargar</string>
     <string name="menu_remove_download">Quitar descarga</string>
     <string name="menu_history">Historial</string>
-    <string name="sleep_timer_end_of_song">Fin de la canción</string>
     <string name="sign_in_to_add_playlists">Inicia sesión para añadir a listas de reproducción</string>
     <string name="sign_in">Iniciar sesión</string>
     <string name="stats_for_nerds">Estadísticas para nerds</string>
@@ -2110,7 +2103,6 @@
     <string name="window_maximize">Maximizar</string>
     <string name="window_restore">Restaurar ventana</string>
     <string name="equalizer_stream_unavailable">El ecualizador y el preamplificador no están disponibles para esta transmisión. Los cambios se aplicarán al reproducir una canción compatible.</string>
-    <string name="sleep_timer_end_current_song_description">Temporizador de apagado: al final de la canción actual</string>
     <string name="repeat_mode_description">Repetir: %1$s</string>
     <string name="statistics_plays_label">Reproducciones</string>
     <plurals name="statistics_plays">
@@ -2249,11 +2241,6 @@
     <string name="lyrics_capability_line">Línea</string>
     <string name="lyrics_capability_unsynced">Sin sincronizar</string>
     <string name="lyrics_youtube_captions">Subtítulos de YouTube</string>
-    <string name="sleep_timer_hour">Hora</string>
-    <string name="sleep_timer_minute">Minuto</string>
-    <string name="sleep_timer_advanced_options">Opciones avanzadas</string>
-    <string name="sleep_timer_finish_current_song">Al agotarse el temporizador, detener la reproducción al terminar la canción actual</string>
-    <string name="sleep_timer_set_default">Establecer como predeterminado</string>
     <string name="player_canvas_desc">Reproduce vídeos Canvas de Spotify y YouTube detrás del reproductor expandido cuando estén disponibles. Consume más almacenamiento y datos móviles.</string>
     <string name="disable_animated_artwork_on_mobile_data">Desactivar las ilustraciones animadas cuando se utiliza datos móviles</string>
     <string name="disable_animated_artwork_on_mobile_data_desc">Mostrar imágenes estáticas cuando se utiliza datos móviles, incluso cuando las animaciones están almacenadas en la caché</string>

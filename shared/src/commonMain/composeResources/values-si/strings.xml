@@ -166,7 +166,6 @@
     <string name="window_maximize">උපරිම කරන්න</string>
     <string name="window_restore">කවුළුව පෙර ප්‍රමාණයට ගන්න</string>
     <string name="equalizer_stream_unavailable">මෙම ප්‍රවාහය සඳහා සමකරනය සහ පූර්ව වර්ධකය ලබාගත නොහැක. සහාය දක්වන සිංදුවක් වාදනය වන විට වෙනස්කම් යෙදේ.</string>
-    <string name="sleep_timer_end_current_song_description">නිද්‍රා කාලමාපකය: වත්මන් සිංදුව අවසානයේ</string>
     <string name="repeat_mode_description">නැවත වාදනය: %1$s</string>
     <string name="statistics_plays_label">වාදන වාර</string>
     <plurals name="statistics_plays">

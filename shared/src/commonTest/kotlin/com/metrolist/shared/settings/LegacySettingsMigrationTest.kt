@@ -727,19 +727,19 @@ class LegacySettingsMigrationTest {
             MapSettings(
                 "settingsMigrationVersion" to 14,
                 "autoSkipNextOnError" to false,
-                "stopMusicOnTaskClear" to true,
+                "stopMusicOnTaskClear" to false,
             )
 
         val migrated = Settings(backing)
         assertTrue(migrated.autoSkipNextOnError)
-        assertFalse(migrated.stopMusicOnTaskClear)
+        assertTrue(migrated.stopMusicOnTaskClear)
         assertTrue(backing.getBoolean("cd9PlaybackSafetyMigrationV1", false))
 
         migrated.autoSkipNextOnError = false
-        migrated.stopMusicOnTaskClear = true
+        migrated.stopMusicOnTaskClear = false
         val restored = Settings(backing)
         assertFalse(restored.autoSkipNextOnError)
-        assertTrue(restored.stopMusicOnTaskClear)
+        assertFalse(restored.stopMusicOnTaskClear)
     }
 
     @Test

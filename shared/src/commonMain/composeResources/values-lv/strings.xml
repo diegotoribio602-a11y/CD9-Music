@@ -166,7 +166,6 @@
     <string name="window_maximize">Maksimizēt</string>
     <string name="window_restore">Atjaunot logu</string>
     <string name="equalizer_stream_unavailable">Ekvalaizers un priekšpastiprinātājs šai straumei nav pieejami. Izmaiņas tiks piemērotas, kad tiks atskaņota atbalstīta dziesma.</string>
-    <string name="sleep_timer_end_current_song_description">Miega taimeris: pašreizējās dziesmas beigas</string>
     <string name="repeat_mode_description">Atkārtošana: %1$s</string>
     <string name="statistics_plays_label">Atskaņošanas reizes</string>
     <plurals name="statistics_plays">

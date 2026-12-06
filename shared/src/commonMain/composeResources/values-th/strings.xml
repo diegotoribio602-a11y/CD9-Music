@@ -90,7 +90,6 @@
     </plurals>
     <string name="undo">เลิกทำ</string>
     <string name="lyrics_not_found">ไม่พบเนื้อเพลง</string>
-    <string name="sleep_timer">ตั้งเวลาปิดเพลง</string>
     <string name="error_unknown">เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ</string>
     <string name="action_like">ถูกใจ</string>
     <string name="repeat_mode_off">ปิดการเล่นซ้ำ</string>
@@ -336,7 +335,6 @@
     <string name="window_maximize">ขยายใหญ่สุด</string>
     <string name="window_restore">คืนขนาดหน้าต่าง</string>
     <string name="equalizer_stream_unavailable">สตรีมนี้ใช้อีควอไลเซอร์และปรีแอมป์ไม่ได้ การเปลี่ยนแปลงจะมีผลเมื่อเล่นเพลงที่รองรับ</string>
-    <string name="sleep_timer_end_current_song_description">ตั้งเวลาปิดเพลง: เมื่อเพลงปัจจุบันจบ</string>
     <string name="repeat_mode_description">เล่นซ้ำ: %1$s</string>
     <string name="statistics_plays_label">จำนวนครั้งที่เล่น</string>
     <plurals name="statistics_plays">

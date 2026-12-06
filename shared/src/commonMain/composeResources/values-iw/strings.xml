@@ -102,7 +102,6 @@
     </plurals>
     <string name="undo">בטל</string>
     <string name="lyrics_not_found">מילות השיר לא נמצאו</string>
-    <string name="sleep_timer">טיימר שינה</string>
     <string name="error_unknown">שגיאה לא ידועה</string>
     <string name="action_like">לייק</string>
     <string name="repeat_mode_off">מצב חזרה כבוי</string>
@@ -350,7 +349,6 @@
     <string name="window_maximize">הגדל</string>
     <string name="window_restore">שחזר גודל חלון</string>
     <string name="equalizer_stream_unavailable">האקולייזר וקדם-המגבר אינם זמינים לזרם הזה. השינויים יחולו כשיתנגן שיר נתמך.</string>
-    <string name="sleep_timer_end_current_song_description">טיימר שינה: סוף השיר הנוכחי</string>
     <string name="repeat_mode_description">חזרה: %1$s</string>
     <string name="statistics_plays_label">השמעות</string>
     <plurals name="statistics_plays">

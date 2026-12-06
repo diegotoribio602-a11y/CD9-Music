@@ -121,12 +121,6 @@
     </plurals>
     <string name="undo">Rückgängig machen</string>
     <string name="lyrics_not_found">Lyrics nicht gefunden</string>
-    <string name="sleep_timer">Schlaf-Timer</string>
-    <string name="sleep_timer_end_current_song">Ende des aktuellen Songs</string>
-    <string name="sleep_timer_fade_out">Ab der letzten Minute ausblenden</string>
-    <string name="sleep_timer_fade_out_enabled">Audio wird während der letzten Minute langsam ausgeblendet.</string>
-    <string name="sleep_timer_remaining">Verbleibend: %1$s</string>
-    <string name="sleep_timer_cancel">Timer abbrechen</string>
     <string name="error_unknown">Unbekannter Fehler</string>
     <string name="action_like">Liken</string>
     <string name="repeat_mode_off">Wiederholungsmodus aus</string>
@@ -1362,7 +1356,6 @@
     <string name="menu_download">Download</string>
     <string name="menu_remove_download">Download entfernen</string>
     <string name="menu_history">Verlauf</string>
-    <string name="sleep_timer_end_of_song">Ende des aktuellen Songs</string>
     <string name="sign_in_to_add_playlists">Anmelden um zu Playlists hinzuzufügen</string>
     <string name="sign_in">Anmelden</string>
     <string name="stats_for_nerds">Statistiken für Interessierte</string>
@@ -2064,7 +2057,6 @@
     <string name="window_maximize">Maximieren</string>
     <string name="window_restore">Fenster wiederherstellen</string>
     <string name="equalizer_stream_unavailable">Equalizer und Vorverstärker sind für diesen Stream nicht verfügbar. Änderungen werden beim Abspielen eines unterstützten Titels angewendet.</string>
-    <string name="sleep_timer_end_current_song_description">Schlaf-Timer: Ende des aktuellen Songs</string>
     <string name="repeat_mode_description">Wiederholen: %1$s</string>
     <string name="statistics_plays_label">Wiedergaben</string>
     <plurals name="statistics_plays">
@@ -2177,11 +2169,6 @@
     <string name="lyrics_capability_line">Zeile</string>
     <string name="lyrics_capability_unsynced">Nicht synchronisiert</string>
     <string name="lyrics_youtube_captions">Youtube-Untertitel</string>
-    <string name="sleep_timer_hour">Stunde</string>
-    <string name="sleep_timer_minute">Minute</string>
-    <string name="sleep_timer_advanced_options">Erweiterte Optionen</string>
-    <string name="sleep_timer_finish_current_song">Timer beim Ende des Aktuellen Songs stoppen, wenn Timer endet</string>
-    <string name="sleep_timer_set_default">Als Standard festlegen</string>
     <string name="lyrics_plus_lighter">Aufhellend</string>
     <string name="lyrics_plus_lighter_desc">Lyrics auf flüssigen Hintergründen mit dem aufhellenden Mischmodus heller darstellen</string>
     <string name="edit_in_metroeq">In MetroEQ bearbeiten</string>

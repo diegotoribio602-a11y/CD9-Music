@@ -59,8 +59,6 @@ import com.metrolist.shared.generated.resources.less_than_one_minute
 import com.metrolist.shared.generated.resources.minutes
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.mute
-import com.metrolist.shared.generated.resources.sleep_timer_end_current_song_description
-import com.metrolist.shared.generated.resources.sleep_timer_remaining
 import com.metrolist.shared.generated.resources.unmute
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.model.RepeatMode
@@ -71,7 +69,6 @@ import com.metrolist.shared.playback.SleepTimerState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.focusOutline
-import com.metrolist.shared.ui.components.formatSleepTimerRemaining
 import com.metrolist.shared.ui.components.playerControlBlend
 import com.metrolist.shared.ui.components.playerInactiveControlContainerColor
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -204,21 +201,10 @@ internal fun PlayerBottomControls(
                         2 -> RepeatMode.ALL
                         else -> RepeatMode.OFF
                     },
-                onSleepTimerClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onShowSleepTimer()
-                        }
-                    } else {
-                        null
-                    },
-                isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerDisplay =
-                    sleepTimerState.remainingMs
-                        ?.takeIf { sleepTimerState.isActive }
-                        ?.let(::formatSleepTimerRemaining),
-                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
+                onSleepTimerClick = null,
+                isSleepTimerActive = false,
+                sleepTimerDisplay = null,
+                sleepTimerContentDescription = null,
                 onDeviceConnectClick = onDeviceConnectClick,
                 isDeviceConnectActive = isDeviceConnectActive,
                 touchTarget = touchTarget,
@@ -320,35 +306,3 @@ internal fun shouldShowVideoButton(
     return true
 }
 
-@Composable
-internal fun sleepTimerContentDescription(state: SleepTimerState): String {
-    if (!state.isActive) return "Temporizador de apagado, desactivado"
-    if (state.stopAfterCurrentSong) return stringResource(Res.string.sleep_timer_end_current_song_description)
-    val remainingMs = state.remainingMs ?: return "Temporizador de apagado, activado"
-    val totalMinutes = (remainingMs / 60_000L).coerceAtLeast(0L)
-    val hours = totalMinutes / 60L
-    val minutes = totalMinutes % 60L
-    val duration =
-        when {
-            hours > 0L && minutes > 0L -> {
-                stringResource(
-                    Res.string.hours_and_minutes,
-                    pluralStringResource(Res.plurals.hours, hours.toInt(), hours),
-                    pluralStringResource(Res.plurals.minutes, minutes.toInt(), minutes),
-                )
-            }
-
-            hours > 0L -> {
-                pluralStringResource(Res.plurals.hours, hours.toInt(), hours)
-            }
-
-            totalMinutes > 0L -> {
-                pluralStringResource(Res.plurals.minutes, totalMinutes.toInt(), totalMinutes)
-            }
-
-            else -> {
-                stringResource(Res.string.less_than_one_minute)
-            }
-        }
-    return stringResource(Res.string.sleep_timer_remaining, duration)
-}

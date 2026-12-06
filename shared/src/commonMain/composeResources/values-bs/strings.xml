@@ -102,7 +102,6 @@
     </plurals>
     <string name="undo">Vrati</string>
     <string name="lyrics_not_found">Tekst nije pronađen</string>
-    <string name="sleep_timer">Mjerač vremena za spavanje</string>
     <string name="error_unknown">Nepoznata greška</string>
     <string name="action_like">Sviđa mi se</string>
     <string name="repeat_mode_off">Režim ponavljanja je isključen</string>
@@ -340,7 +339,6 @@
     <string name="window_maximize">Maksimiziraj</string>
     <string name="window_restore">Vrati prozor</string>
     <string name="equalizer_stream_unavailable">Ekvalizator i pretpojačalo nisu dostupni za ovaj tok. Promjene će se primijeniti pri reprodukciji podržane pjesme.</string>
-    <string name="sleep_timer_end_current_song_description">Mjerač vremena za spavanje: kraj trenutne pjesme</string>
     <string name="repeat_mode_description">Ponavljanje: %1$s</string>
     <string name="statistics_plays_label">Reprodukcije</string>
     <plurals name="statistics_plays">

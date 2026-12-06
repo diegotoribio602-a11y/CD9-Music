@@ -128,12 +128,6 @@
     </plurals>
     <string name="undo">Annulla</string>
     <string name="lyrics_not_found">Testo non trovato</string>
-    <string name="sleep_timer">Timer per il sonno</string>
-    <string name="sleep_timer_end_current_song">Alla fine del brano</string>
-    <string name="sleep_timer_fade_out">Dissolvenza al minuto finale</string>
-    <string name="sleep_timer_fade_out_enabled">L\u0027audio si dissolverà durante l\u0027ultimo minuto.</string>
-    <string name="sleep_timer_remaining">Rimanenti: %1$s</string>
-    <string name="sleep_timer_cancel">Annulla timer</string>
     <string name="error_unknown">Errore sconosciuto</string>
     <string name="action_like">Mi piace</string>
     <string name="repeat_mode_off">Ripetizione disattivata</string>
@@ -1452,7 +1446,6 @@
     <string name="menu_unlove_song">Rimuovi dai brani piaciuti</string>
     <string name="menu_download">Download</string>
     <string name="menu_remove_download">Rimuovi download</string>
-    <string name="sleep_timer_end_of_song">Fine del brano</string>
     <string name="sign_in_to_add_playlists">Accedi per aggiungere alle playlist</string>
     <string name="sign_in">Accedi</string>
     <string name="stats_for_nerds">Statistiche per nerd</string>
@@ -2179,7 +2172,6 @@
     <string name="window_maximize">Massimizza</string>
     <string name="window_restore">Ripristina finestra</string>
     <string name="equalizer_stream_unavailable">Equalizzatore e preamplificatore non disponibili per questo flusso. Le modifiche verranno applicate alla riproduzione di un brano supportato.</string>
-    <string name="sleep_timer_end_current_song_description">Timer per il sonno: fine del brano corrente</string>
     <string name="repeat_mode_description">Ripetizione: %1$s</string>
     <string name="statistics_plays_label">Riproduzioni</string>
     <plurals name="statistics_plays">
@@ -2381,11 +2373,6 @@
     <string name="lyrics_capability_line">Verso</string>
     <string name="lyrics_capability_unsynced">Non sincronizzato</string>
     <string name="lyrics_youtube_captions">Sottotitoli di YouTube</string>
-    <string name="sleep_timer_hour">Ora</string>
-    <string name="sleep_timer_minute">Minuto</string>
-    <string name="sleep_timer_advanced_options">Opzioni avanzate</string>
-    <string name="sleep_timer_finish_current_song">Ferma il timer alla fine del brano quando il tempo scade</string>
-    <string name="sleep_timer_set_default">Imposta come predefinito</string>
     <string name="edit_in_metroeq">Modifica in MetroEQ</string>
     <string name="album_order_original">Ordine album</string>
     <string name="android_auto_quick_add_playlist">Aggiunta rapida playlist</string>

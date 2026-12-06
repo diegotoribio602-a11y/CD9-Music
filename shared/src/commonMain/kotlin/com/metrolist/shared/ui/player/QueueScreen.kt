@@ -972,20 +972,6 @@ private fun QueueBottomToolbar(
                     IconButton(
                         onClick = {
                             hapticManager.perform(HapticEvent.PRESS)
-                            onEvent(QueueEvent.ToggleSleepTimer)
-                        },
-                        modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.Bedtime,
-                            contentDescription = sleepTimerContentDescription(sleepTimerState),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
                             onEvent(QueueEvent.ToggleShuffle)
                         },
                         modifier = Modifier.size(48.dp).tvFocusHighlight(CircleShape, scale = 1f),
@@ -1906,7 +1892,7 @@ fun QueueScreen(
                 }
 
                 QueueEvent.ToggleSleepTimer -> {
-                    onShowSleepTimer()
+                    // Temporizador retirado de CD9 Music.
                 }
 
                 QueueEvent.TogglePlayPause -> {

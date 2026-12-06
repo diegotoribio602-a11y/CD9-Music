@@ -128,12 +128,6 @@
     </plurals>
     <string name="undo">Poništi</string>
     <string name="lyrics_not_found">Tekst pjesama nije pronađen</string>
-    <string name="sleep_timer">Spavanje</string>
-    <string name="sleep_timer_end_current_song">Kraj trenutačne pjesme</string>
-    <string name="sleep_timer_fade_out">Stišavanje zvuka</string>
-    <string name="sleep_timer_fade_out_enabled">Jačina zvuka će se postupno stišavati tokom zadnje minute.</string>
-    <string name="sleep_timer_remaining">Preostalo: %1$s</string>
-    <string name="sleep_timer_cancel">Otkaži</string>
     <string name="error_unknown">Nepoznata greška</string>
     <string name="action_like">Sviđa mi se</string>
     <string name="repeat_mode_off">Modus ponavljanja je isključen</string>
@@ -491,7 +485,6 @@
     <string name="window_maximize">Maksimiziraj</string>
     <string name="window_restore">Vrati prozor</string>
     <string name="equalizer_stream_unavailable">Ekvilajzer i pretpojačalo nisu dostupni za ovaj tok. Promjene će se primijeniti pri reprodukciji podržane pjesme.</string>
-    <string name="sleep_timer_end_current_song_description">Spavanje: kraj trenutačne pjesme</string>
     <string name="repeat_mode_description">Ponavljanje: %1$s</string>
     <string name="statistics_plays_label">Reprodukcije</string>
     <plurals name="statistics_plays">

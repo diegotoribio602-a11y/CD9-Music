@@ -96,7 +96,6 @@
     </plurals>
     <string name="undo">Angra</string>
     <string name="lyrics_not_found">Ingen songtekster funne</string>
-    <string name="sleep_timer">Svevnsnedteljar</string>
     <string name="error_unknown">Ukjent lyte</string>
     <string name="action_like">Lika</string>
     <string name="repeat_mode_off">Tvitaking er avslegen</string>
@@ -334,7 +333,6 @@
     <string name="window_maximize">Maksimer</string>
     <string name="window_restore">Gjenopprett vindauget</string>
     <string name="equalizer_stream_unavailable">Tonekontroll og forforsterkar er ikkje tilgjengelege for denne straumen. Endringane vert tekne i bruk når ein støtta song vert spela.</string>
-    <string name="sleep_timer_end_current_song_description">Svevnsnedteljar: ved slutten av songen som spelar</string>
     <string name="repeat_mode_description">Tvitaking: %1$s</string>
     <string name="statistics_plays_label">Avspelingar</string>
     <plurals name="statistics_plays">
