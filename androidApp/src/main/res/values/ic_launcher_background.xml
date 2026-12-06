@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#000000</color>
+    <color name="teal_200">#80CBC4</color>
+    <color name="teal_700">#00796B</color>
+    <!-- M Music v1.10 (#145): fondos de temporada para el icono. -->
+    <color name="ic_launcher_background_navidad">#B71C1C</color>
+    <color name="ic_launcher_background_ano_nuevo">#6A1B9A</color>
+    <color name="ic_launcher_background_san_valentin">#C2185B</color>
+    <color name="ic_launcher_background_madre">#EC407A</color>
+    <color name="ic_launcher_background_padre">#1565C0</color>
+    <color name="ic_launcher_background_patria">#2E7D32</color>
+    <color name="ic_launcher_background_muertos">#E65100</color>
+    <color name="ic_launcher_background_cumpleanos">#00838F</color>
+</resources>
