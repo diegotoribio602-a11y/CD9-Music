@@ -57,6 +57,7 @@ import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast_permission_required
 import com.metrolist.shared.generated.resources.queued_songs
+import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.share_lyrics
 import com.metrolist.shared.generated.resources.unknown
