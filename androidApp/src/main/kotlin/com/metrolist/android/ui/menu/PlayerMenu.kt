@@ -42,7 +42,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,6 +60,7 @@ import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.launchSystemEqualizer
 import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
@@ -73,6 +73,7 @@ import com.metrolist.shared.generated.resources.blocked_artists_count
 import com.metrolist.shared.generated.resources.could_not_queue_download
 import com.metrolist.shared.generated.resources.disliked_song
 import com.metrolist.shared.generated.resources.download_not_found
+import com.metrolist.shared.generated.resources.downloading
 import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
 import com.metrolist.shared.generated.resources.music_video_quality_auto
@@ -128,6 +129,9 @@ import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.viewmodels.PlayerViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -135,6 +139,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import timber.log.Timber
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -172,6 +177,8 @@ fun PlayerMenu(
     val downloadManager: SongDownloadManager = koinInject()
     val audioCacheManager: AudioCacheManager = koinInject()
     val requireDownloadNotifications = rememberDownloadPermissionGate()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val downloadRequests by downloadManager.requests.collectAsState()
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
@@ -229,11 +236,15 @@ fun PlayerMenu(
         if (!isTv) return
     }
     var showVideoResolution by remember { mutableStateOf(false) }
-    var downloadRefreshKey by remember { mutableIntStateOf(0) }
     var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
+    val isDownloading =
+        !isDownloaded &&
+            currentSong?.id?.let { songId ->
+                downloadRequests.any { it.song.id == songId && it.state.isRunnable }
+            } == true
     val isDisliked = currentSong?.id?.let { SongLikeState.isDisliked(it) } ?: false
 
-    LaunchedEffect(currentSong?.id, downloadRefreshKey) {
+    LaunchedEffect(currentSong?.id) {
         val songId = currentSong?.id
         isDownloaded =
             if (songId == null) {
@@ -461,50 +472,100 @@ fun PlayerMenu(
                                                         },
                                                     title =
                                                         stringResource(
-                                                            if (isDownloaded) Res.string.remove_download else Res.string.action_download,
+                                                            when {
+                                                                isDownloaded -> Res.string.remove_download
+                                                                isDownloading -> Res.string.downloading
+                                                                else -> Res.string.action_download
+                                                            },
                                                         ),
+                                                    enabled = !isDownloading,
+                                                    isLoading = isDownloading,
                                                     onClick = {
                                                         val song = currentSong?.toSongItem()
-                                                        if (song != null) {
+                                                        if (song != null && !isDownloading) {
+                                                            val appContext = context.applicationContext
                                                             if (isDownloaded) {
-                                                                coroutineScope.launch {
-                                                                    val removed = downloadManager.removeDownload(song)
-                                                                    Toast
-                                                                        .makeText(
-                                                                            context,
-                                                                            getString(
-                                                                                if (removed) {
-                                                                                    Res.string.removed_download
-                                                                                } else {
-                                                                                    Res.string.download_not_found
-                                                                                },
-                                                                            ),
-                                                                            Toast.LENGTH_SHORT,
-                                                                        ).show()
-                                                                    downloadRefreshKey++
-                                                                    onDismiss()
-                                                                }
-                                                            } else {
-                                                                requireDownloadNotifications {
-                                                                    coroutineScope.launch {
-                                                                        val ok = downloadManager.download(song)
+                                                                // Activity lifecycle scope: closing this menu
+                                                                // must not cancel the removal halfway.
+                                                                lifecycleOwner.lifecycleScope.launch {
+                                                                    try {
+                                                                        val removed = downloadManager.removeDownload(song)
                                                                         Toast
                                                                             .makeText(
-                                                                                context,
-                                                                                if (ok) {
-                                                                                    getString(
-                                                                                        Res.string.queued_song,
-                                                                                        song.title,
-                                                                                    )
-                                                                                } else {
-                                                                                    getString(Res.string.could_not_queue_download)
-                                                                                },
+                                                                                appContext,
+                                                                                getString(
+                                                                                    if (removed) {
+                                                                                        Res.string.removed_download
+                                                                                    } else {
+                                                                                        Res.string.download_not_found
+                                                                                    },
+                                                                                ),
                                                                                 Toast.LENGTH_SHORT,
                                                                             ).show()
-                                                                        if (ok) downloadRefreshKey++
+                                                                    } catch (cancelled: CancellationException) {
+                                                                        throw cancelled
+                                                                    } catch (error: Exception) {
+                                                                        Timber.w(error, "Could not remove download from player menu")
+                                                                        Toast
+                                                                            .makeText(
+                                                                                appContext,
+                                                                                getString(Res.string.download_not_found),
+                                                                                Toast.LENGTH_SHORT,
+                                                                            ).show()
                                                                     }
                                                                 }
                                                                 onDismiss()
+                                                            } else {
+                                                                try {
+                                                                    // Do not dismiss before the permission
+                                                                    // callback runs. If Android still has to
+                                                                    // show the permission prompt, this menu
+                                                                    // must stay composed so its launcher and
+                                                                    // callback remain alive; the callback
+                                                                    // dismisses after queueing the download.
+                                                                    requireDownloadNotifications {
+                                                                        lifecycleOwner.lifecycleScope.launch {
+                                                                            try {
+                                                                                val ok = downloadManager.download(song)
+                                                                                Toast
+                                                                                    .makeText(
+                                                                                        appContext,
+                                                                                        if (ok) {
+                                                                                            getString(
+                                                                                                Res.string.queued_song,
+                                                                                                song.title,
+                                                                                            )
+                                                                                        } else {
+                                                                                            getString(Res.string.could_not_queue_download)
+                                                                                        },
+                                                                                        Toast.LENGTH_SHORT,
+                                                                                    ).show()
+                                                                            } catch (cancelled: CancellationException) {
+                                                                                throw cancelled
+                                                                            } catch (error: Exception) {
+                                                                                Timber.w(error, "Could not queue download from player menu")
+                                                                                Toast
+                                                                                    .makeText(
+                                                                                        appContext,
+                                                                                        getString(Res.string.could_not_queue_download),
+                                                                                        Toast.LENGTH_SHORT,
+                                                                                    ).show()
+                                                                            }
+                                                                        }
+                                                                        onDismiss()
+                                                                    }
+                                                                } catch (error: Exception) {
+                                                                    Timber.w(error, "Could not request download permission")
+                                                                    lifecycleOwner.lifecycleScope.launch {
+                                                                        Toast
+                                                                            .makeText(
+                                                                                appContext,
+                                                                                getString(Res.string.could_not_queue_download),
+                                                                                Toast.LENGTH_SHORT,
+                                                                            ).show()
+                                                                    }
+                                                                    onDismiss()
+                                                                }
                                                             }
                                                         }
                                                     },

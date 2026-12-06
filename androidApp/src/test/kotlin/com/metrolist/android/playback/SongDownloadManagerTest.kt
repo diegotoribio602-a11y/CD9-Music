@@ -95,6 +95,32 @@ class SongDownloadManagerTest {
         }
 
     @Test
+    fun downloadingAnAlreadyQueuedSongKeepsItQueuedAndRestartsService() =
+        runBlocking {
+            Settings.replaceSharedForTest(Settings(MapSettings()))
+            val context = notificationContext()
+            val database = Room.inMemoryDatabaseBuilder(context, MusicDatabase::class.java).setDriver(AndroidSQLiteDriver()).build()
+            val audio = AudioCacheManager(context, database)
+            val song = SongItem("already-queued", "Song", null, emptyList(), null)
+            val manager = SongDownloadManager(context, audio, database)
+            try {
+                assertTrue(manager.download(song))
+                // Regression: a second tap used to add nothing and return
+                // false without restarting the service, leaving the queued
+                // request stranded while the UI said "Downloading" forever.
+                assertTrue(manager.download(song))
+                assertEquals(1, manager.queuedRequests().size)
+                assertEquals(DownloadQueueState.QUEUED, manager.queuedRequests().single().state)
+                manager.cancelAll().join()
+                manager.flushQueue()
+            } finally {
+                manager.flushQueue()
+                database.close()
+                Settings.replaceSharedForTest(null)
+            }
+        }
+
+    @Test
     fun clearDownloadsStopsTrackingButCancelBatchPreservesCompletedDownloads() =
         runBlocking {
             Settings.replaceSharedForTest(Settings(MapSettings()))

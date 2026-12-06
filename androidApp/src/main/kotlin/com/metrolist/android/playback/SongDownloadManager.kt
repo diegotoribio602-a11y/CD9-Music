@@ -75,6 +75,22 @@ class SongDownloadManager(
         persistence.flush()
     }
 
+    /**
+     * Persisting the queue must never crash a download tap. The in-memory
+     * queue is already updated before this is called; if the durable write
+     * fails, log it and let the download service continue with that queue.
+     * The persistence writer also retries pending writes on its own.
+     */
+    private suspend fun flushQueueSafely() {
+        try {
+            persistence.flush()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "failed to persist download queue")
+        }
+    }
+
     private fun readQueue(): List<DownloadRequest> = requestState.value
 
     fun hasNotificationPermission(): Boolean =
@@ -109,7 +125,7 @@ class SongDownloadManager(
                 writeQueue(changeDownloadQueueState(readQueue(), songId, DownloadQueueState.QUEUED))
             }
             showAggregateNotification(force = true)
-            persistence.flush()
+            flushQueueSafely()
             DownloadService.start(context)
         }
 
@@ -126,7 +142,7 @@ class SongDownloadManager(
 
     suspend fun removeDownload(song: SongItem): Boolean {
         cancel(song).join()
-        persistence.flush()
+        flushQueueSafely()
         return audioCacheManager.removeDownload(song.id)
     }
 
@@ -135,7 +151,7 @@ class SongDownloadManager(
             readTrackedPlaylistIds().forEach(DownloadedPlaylists::stop)
         }
         cancelAll().join()
-        persistence.flush()
+        flushQueueSafely()
         return audioCacheManager.clearDownloads()
     }
 
@@ -143,8 +159,15 @@ class SongDownloadManager(
         withContext(Dispatchers.IO) {
             if (song.id.isBlank() || audioCacheManager.isDownloaded(song.id)) return@withContext false
             val added = enqueue(listOf(song))
-            persistence.flush()
-            if (added == 0) return@withContext false
+            flushQueueSafely()
+            // A second tap for a song that is already queued/running adds
+            // nothing new, but it must still make sure the service is running.
+            // Otherwise a queued request can sit forever if the service died
+            // or could not start the first time.
+            val queued =
+                added > 0 ||
+                    readQueue().any { it.song.id == song.id && it.state.isRunnable }
+            if (!queued) return@withContext false
             !hasRunnableDownloads() || DownloadService.start(context)
         }
 
@@ -157,8 +180,11 @@ class SongDownloadManager(
                     .distinctBy { it.id }
                     .filterNot { it.id in downloadedIds }
             val added = enqueue(validSongs)
-            persistence.flush()
-            if (added > 0 && hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
+            flushQueueSafely()
+            // Even when every requested song was already queued/running
+            // (added == 0), start the service again so the existing queue
+            // cannot remain stranded without a worker.
+            if (hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
             added
         }
 
@@ -191,10 +217,8 @@ class SongDownloadManager(
             val missing = pendingPlaylistDownloads(songs, downloadedIds)
             val added =
                 enqueue(missing, trackedPlaylistId = trackedDownloadPlaylistId(playlistId) ?: return@withContext 0, syncRevision = revision)
-            if (added > 0) {
-                persistence.flush()
-                if (hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
-            }
+            if (added > 0) flushQueueSafely()
+            if (hasRunnableDownloads() && !DownloadService.start(context)) return@withContext 0
             added
         }
 
@@ -342,7 +366,7 @@ class SongDownloadManager(
             synchronized(queueLock) {
                 writeQueue(retryDownloadQueue(readQueue(), songId))
             }
-            persistence.flush()
+            flushQueueSafely()
             DownloadService.start(context)
         }
 
@@ -436,11 +460,17 @@ class SongDownloadManager(
     private fun writeQueue(requests: List<DownloadRequest>) {
         requestState.value = requests
         persistence.submit(requests)
-        updateCompletionNotification(requests)
-        if (requests.any { it.state == DownloadQueueState.PAUSED } && requests.none { it.state.isRunnable }) {
-            notify(PAUSED_NOTIFICATION_ID, aggregateNotification())
-        } else {
-            NotificationManagerCompat.from(context).cancel(PAUSED_NOTIFICATION_ID)
+        // Notifications are only a side effect of a queue change. A failure
+        // while building/posting one must not abort queueing or crash the UI.
+        try {
+            updateCompletionNotification(requests)
+            if (requests.any { it.state == DownloadQueueState.PAUSED } && requests.none { it.state.isRunnable }) {
+                notify(PAUSED_NOTIFICATION_ID, aggregateNotification())
+            } else {
+                NotificationManagerCompat.from(context).cancel(PAUSED_NOTIFICATION_ID)
+            }
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "failed to update download notifications")
         }
     }
 
@@ -511,7 +541,11 @@ class SongDownloadManager(
         val now = System.currentTimeMillis()
         if (!force && now - lastNotificationAt < NOTIFICATION_THROTTLE_MS) return
         lastNotificationAt = now
-        if (queuedRequests().any { it.state.isRunnable }) notify(NOTIFICATION_ID, aggregateNotification())
+        try {
+            if (queuedRequests().any { it.state.isRunnable }) notify(NOTIFICATION_ID, aggregateNotification())
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "failed to show download notification")
+        }
     }
 
     private fun updateCompletionNotification(requests: List<DownloadRequest>) {
@@ -544,8 +578,8 @@ class SongDownloadManager(
         if (!hasNotificationPermission()) return
         try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
-        } catch (e: SecurityException) {
-            Timber.tag(TAG).w(e, "download notification permission denied")
+        } catch (e: Exception) {
+            Timber.tag(TAG).w(e, "download notification could not be posted")
         }
     }
 

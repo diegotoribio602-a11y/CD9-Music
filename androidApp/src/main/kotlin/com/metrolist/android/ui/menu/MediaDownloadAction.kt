@@ -110,17 +110,28 @@ internal fun rememberMediaDownloadAction(
     fun remove(ids: Set<String>) {
         if (item is PlaylistItem) downloadManager.stopTrackingPlaylist(item.id)
         scope.launch {
-            val removed =
-                removeMediaDownloads(ids) { id ->
-                    if (item is SongItem) downloadManager.removeDownload(item) else audioCacheManager.removeDownload(id)
-                }
-            Toast
-                .makeText(
-                    context,
-                    getPluralString(Res.plurals.removed_downloads, removed, removed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            refreshKey++
+            try {
+                val removed =
+                    removeMediaDownloads(ids) { id ->
+                        if (item is SongItem) downloadManager.removeDownload(item) else audioCacheManager.removeDownload(id)
+                    }
+                Toast
+                    .makeText(
+                        context.applicationContext,
+                        getPluralString(Res.plurals.removed_downloads, removed, removed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                refreshKey++
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                Toast
+                    .makeText(
+                        context.applicationContext,
+                        getString(Res.string.home_load_item_failed, item.title),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+            }
         }
     }
 

@@ -21,12 +21,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
@@ -42,8 +40,10 @@ import com.metrolist.android.App
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.playback.DownloadQueueState
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
+import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
@@ -56,6 +56,7 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast_permission_required
+import com.metrolist.shared.generated.resources.could_not_queue_download
 import com.metrolist.shared.generated.resources.queued_songs
 import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.share
@@ -75,10 +76,16 @@ import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import timber.log.Timber
 import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.menu.LyricsMenu as AndroidLyricsMenu
 import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
@@ -474,23 +481,65 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
+    override fun activeDownloadSongIds(): Set<String> {
+        val downloadManager: SongDownloadManager = koinInject()
+        val requests by downloadManager.requests.collectAsState()
+        return remember(requests) {
+            requests
+                .filter { it.state.isRunnable }
+                .mapTo(mutableSetOf()) { it.song.id }
+        }
+    }
+
+    @Composable
     override fun rememberSongDownloader(): (List<SongItem>) -> Unit {
-        val context = LocalContext.current
-        val resources = LocalResources.current
+        val context = LocalContext.current.applicationContext
         val downloadManager: SongDownloadManager = koinInject()
         val requireDownloadNotifications = rememberDownloadPermissionGate()
-        val coroutineScope = rememberCoroutineScope()
+        // Use the application scope, not the player composition scope: closing
+        // the player/menu must not cancel queueing halfway through. Any
+        // failure is reported with a toast instead of crashing the app.
+        val applicationScope: CoroutineScope = koinInject()
         return { songs ->
             requireDownloadNotifications {
-                coroutineScope.launch {
-                    val requested = songs.distinctBy { it.id }.size
-                    val completed = downloadManager.downloadAll(songs)
-                    Toast
-                        .makeText(
-                            context,
-                            getPluralString(Res.plurals.queued_songs, requested, completed, requested),
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                applicationScope.launch {
+                    val requestedSongs = songs.distinctBy { it.id }
+                    val requested = requestedSongs.size
+                    try {
+                        val queued = downloadManager.downloadAll(requestedSongs)
+                        val requestedIds = requestedSongs.mapTo(mutableSetOf()) { it.id }
+                        val alreadyActiveOrDone =
+                            downloadManager.requests.value.count {
+                                it.song.id in requestedIds &&
+                                    (it.state.isRunnable || it.state == DownloadQueueState.COMPLETED)
+                            }
+                        val message =
+                            if (queued > 0 || alreadyActiveOrDone > 0) {
+                                getPluralString(
+                                    Res.plurals.queued_songs,
+                                    requested,
+                                    maxOf(queued, alreadyActiveOrDone).coerceAtMost(requested),
+                                    requested,
+                                )
+                            } else {
+                                getString(Res.string.could_not_queue_download)
+                            }
+                        withContext(Dispatchers.Main) {
+                            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Timber.w(error, "Could not queue download from player")
+                        withContext(Dispatchers.Main) {
+                            Toast
+                                .makeText(
+                                    context,
+                                    getString(Res.string.could_not_queue_download),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                        }
+                    }
                 }
             }
         }
@@ -498,18 +547,22 @@ class AndroidPlayerPlatform(
 
     @Composable
     override fun rememberDownloadRemover(): (List<SongItem>) -> Unit {
-        val context = LocalContext.current
+        val context = LocalContext.current.applicationContext
         val downloadManager: SongDownloadManager = koinInject()
-        val coroutineScope = rememberCoroutineScope()
+        val applicationScope: CoroutineScope = koinInject()
         return { songs ->
-            coroutineScope.launch {
-                val removed = songs.count { downloadManager.removeDownload(it) }
-                Toast
-                    .makeText(
-                        context,
-                        getPluralString(Res.plurals.removed_downloads, removed, removed),
-                        Toast.LENGTH_SHORT,
-                    ).show()
+            applicationScope.launch {
+                try {
+                    val removed = songs.count { downloadManager.removeDownload(it) }
+                    val message = getPluralString(Res.plurals.removed_downloads, removed, removed)
+                    withContext(Dispatchers.Main) {
+                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Timber.w(error, "Could not remove download from player")
+                }
             }
         }
     }

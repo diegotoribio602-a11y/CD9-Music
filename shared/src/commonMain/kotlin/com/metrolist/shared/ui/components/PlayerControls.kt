@@ -42,7 +42,6 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -431,23 +430,25 @@ fun PlayerLikeShareButtons(
     val moreDesc = stringResource(Res.string.more_options)
 
     // Download state of the shown song, read live from the downloads
-    // database, so the button always says what is true right now:
-    // "Download" when the song is not downloaded, "Downloading" while the
-    // download runs, "Delete download" once it is downloaded.
+    // database and the real download queue, so the button always says what
+    // is true right now: "Download" when the song is not downloaded,
+    // "Downloading" only while it is really queued/running, and "Delete
+    // download" once it is downloaded. Do not use an optimistic local
+    // "started" flag here: if queueing fails, the service pauses the work,
+    // or the transfer fails, that flag would leave the button saying
+    // "Downloading" forever even though nothing is downloading.
     val platform = LocalPlayerPlatform.current
     val downloadedSongIds = platform.downloadedSongIds()
+    val activeDownloadSongIds = platform.activeDownloadSongIds()
     val downloadSongs = platform.rememberSongDownloader()
     val removeDownloads = platform.rememberDownloadRemover()
     val isDownloaded = song?.let { it.id in downloadedSongIds } == true
-    var downloadStarted by remember(song?.id) { mutableStateOf(false) }
-    LaunchedEffect(isDownloaded) {
-        if (isDownloaded) downloadStarted = false
-    }
+    val isDownloading = !isDownloaded && song?.let { it.id in activeDownloadSongIds } == true
     val downloadDesc =
         when {
             song == null -> ""
             isDownloaded -> stringResource(Res.string.remove_download)
-            downloadStarted -> stringResource(Res.string.downloading)
+            isDownloading -> stringResource(Res.string.downloading)
             else -> stringResource(Res.string.action_download)
         }
     val onDownloadClick: (() -> Unit)? =
@@ -456,7 +457,9 @@ fun PlayerLikeShareButtons(
                 if (current.id in downloadedSongIds) {
                     removeDownloads(listOf(current))
                 } else {
-                    downloadStarted = true
+                    // If this song is already queued/running, the manager
+                    // de-duplicates it and makes sure the download service
+                    // is started again instead of leaving it stranded.
                     downloadSongs(listOf(current))
                 }
             }

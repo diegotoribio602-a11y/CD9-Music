@@ -130,6 +130,17 @@ interface PlayerPlatform {
     @Composable
     fun downloadedSongIds(): Set<String>
 
+    /**
+     * Songs whose download is really queued or running right now.
+     *
+     * Eminem Music: the player Download button must read this live queue
+     * state instead of remembering an optimistic local "started" flag. A
+     * failed, paused, cancelled, or never-queued download therefore returns
+     * to "Download" instead of saying "Downloading" forever.
+     */
+    @Composable
+    fun activeDownloadSongIds(): Set<String> = emptySet()
+
     @Composable
     fun rememberSongDownloader(): (List<SongItem>) -> Unit
 
