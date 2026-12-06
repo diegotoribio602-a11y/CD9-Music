@@ -1,6 +1,8 @@
 package com.metrolist.android.playback
 
+import androidx.media3.common.Player
 import com.metrolist.shared.cast.CastDevice
+import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.playback.PlaybackSeekSource
 import com.metrolist.shared.ui.playback.PlaybackController
@@ -92,6 +94,18 @@ class AndroidPlaybackController(
     override fun setPlaybackPitch(pitch: Float) = connection.setPlaybackPitch(pitch)
 
     override fun startRadio(song: SongItem) = connection.startRadio(song)
+
+    override fun toggleRepeat() = connection.cycleRepeatMode()
+
+    override fun setRepeatMode(mode: RepeatMode) {
+        connection.setRepeatMode(
+            when (mode) {
+                RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+                else -> Player.REPEAT_MODE_OFF
+            },
+        )
+    }
 
     override fun playNext(songs: List<SongItem>) {
         connection.addToQueue(songs, playNext = true)

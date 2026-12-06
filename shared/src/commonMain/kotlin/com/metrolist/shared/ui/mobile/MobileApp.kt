@@ -108,6 +108,7 @@ import coil3.compose.LocalPlatformContext
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.constants.Eminem
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.modernMiniPlayerHeight
@@ -1014,144 +1015,31 @@ fun MobileApp(
                         }
                         when (route) {
                             MobileRoute.Home -> {
-                                val text = homeContentText()
-                                var isRefreshing by remember { mutableStateOf(false) }
-                                var showFloatingActions by remember { mutableStateOf(true) }
-                                val fabNestedScrollConnection =
-                                    remember {
-                                        object : NestedScrollConnection {
-                                            override fun onPreScroll(
-                                                available: Offset,
-                                                source: NestedScrollSource,
-                                            ): Offset {
-                                                if (source == NestedScrollSource.UserInput) {
-                                                    when {
-                                                        available.y < -1f -> showFloatingActions = false
-                                                        available.y > 1f -> showFloatingActions = true
-                                                    }
-                                                }
-                                                return Offset.Zero
-                                            }
-                                        }
-                                    }
-
-                                if (homeState.showLoadingPlaceholder) {
-                                    HomeLoadingPlaceholder(Modifier.fillMaxSize().padding(routePadding))
-                                } else {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .padding(routePadding)
-                                                .nestedScroll(fabNestedScrollConnection),
-                                    ) {
-                                        val pullToRefreshState = rememberPullToRefreshState()
-                                        PullToRefreshBox(
-                                            isRefreshing = isRefreshing,
-                                            onRefresh = {
-                                                isRefreshing = true
-                                                homeViewModel.refresh { isRefreshing = false }
-                                            },
-                                            state = pullToRefreshState,
-                                            indicator = {
-                                                RefreshIndicator(
-                                                    state = pullToRefreshState,
-                                                    isRefreshing = isRefreshing,
-                                                    modifier = Modifier.align(Alignment.TopCenter),
-                                                )
-                                            },
-                                            modifier = Modifier.fillMaxSize(),
-                                        ) {
-                                            HomeContent(
-                                                uiState = homeState,
-                                                text = text,
-                                                onItemClick = ::openItem,
-                                                onLocalShelfClick = { shelf ->
-                                                    open(MobileRoute.LocalShelf(shelf.pageKey, shelf.toHomeSection()))
-                                                },
-                                                onItemLongClick = { menuItem = it to null },
-                                                onShuffleSongs = { songs ->
-                                                    playbackController.shuffleQueue(songs)
-                                                },
-                                                onPlaySongs = { songs ->
-                                                    songs.firstOrNull()?.let { playbackController.play(it, songs) }
-                                                },
-                                                onLibraryClick = { filter ->
-                                                    filter?.let { Settings.shared.libraryFilter = it }
-                                                    selectTab(MobileRoute.Library)
-                                                },
-                                                onArtistClick = { open(MobileRoute.Artist(it, "")) },
-                                                onAlbumClick = { open(MobileRoute.Album(it, "")) },
-                                                onPlayAlbum = ::playAlbum,
-                                                currentSongId =
-                                                    remember(
-                                                        playbackController,
-                                                    ) { derivedStateOf { playerState.currentSong?.id } },
-                                                isPlaying = remember(playbackController) { derivedStateOf { playerState.isPlaying } },
-                                                isItemEnabled = isHomeItemEnabled,
-                                                contentPadding = PaddingValues(bottom = playerContentPadding),
-                                                listState = homeListState,
-                                                onLoadMore = homeViewModel::loadMoreSections,
-                                                modifier = Modifier.fillMaxSize(),
-                                                header = {
-                                                    if (!homeState.error.isNullOrBlank()) {
-                                                        item(key = "home_error") {
-                                                            Column(
-                                                                Modifier.fillMaxWidth().padding(24.dp),
-                                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                                verticalArrangement = Arrangement.spacedBy(12.dp),
-                                                            ) {
-                                                                Text(text.homeUnavailable)
-                                                                Button(
-                                                                    onClick = { homeViewModel.refresh {} },
-                                                                    shapes = ButtonDefaults.shapes(),
-                                                                ) { Text(text.tryAgain) }
-                                                            }
-                                                        }
-                                                    }
-                                                    if (homeState.chips.isNotEmpty()) {
-                                                        item(key = "home_chips") {
-                                                            ChipShelf(
-                                                                options = homeState.chips,
-                                                                selectedOption = homeState.selectedChip,
-                                                                onSelectionChange = homeViewModel::toggleChip,
-                                                                label = { it.title },
-                                                                modifier = Modifier.padding(top = MdSpacing.xs + MdSpacing.xxs),
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                            )
-                                        }
-
-                                        AnimatedVisibility(
-                                            visible = showFloatingActions,
-                                            enter = fadeIn() + slideInVertically { it / 2 },
-                                            exit = fadeOut() + slideOutVertically { it / 2 },
-                                            modifier =
-                                                Modifier
-                                                    .align(Alignment.BottomEnd)
-                                                    .padding(
-                                                        end = 16.dp,
-                                                        bottom =
-                                                            padding.calculateBottomPadding() + playerContentPadding + 16.dp,
-                                                    ),
-                                        ) {
-                                            FloatingActionButton(
-                                                onClick = {
-                                                    val songs = homeState.loadedHomeSongs().filter(isHomeItemEnabled)
-                                                    playbackController.shuffleQueue(songs)
-                                                },
-                                                shape = RoundedCornerShape(16.dp),
-                                            ) {
-                                                Icon(
-                                                    MetrolistIcons.Rounded.Shuffle,
-                                                    contentDescription = stringResource(Res.string.shuffle),
-                                                )
-                                            }
-                                        }
-                                    }
+                                // Eminem Music: la pantalla principal ES Eminem. No hay
+                                // secciones genericas (listas, recomendaciones, artistas
+                                // similares): al abrir la app se ve su pagina de artista.
+                                val homeArtistEntry =
+                                    remember { MobileRouteEntry(MobileRoute.Artist(Eminem.BROWSE_ID, Eminem.NAME)) }
+                                DisposableEffect(homeArtistEntry) {
+                                    detailStates.attach(homeArtistEntry)
+                                    onDispose { detailStates.detach(homeArtistEntry) }
                                 }
+                                val homeDetail = remember(detailStates, homeArtistEntry) { detailStates.entry(homeArtistEntry) }
+                                MobileArtistScreen(
+                                    loader = remember(homeDetail) { homeDetail.artist(Eminem.BROWSE_ID, database) },
+                                    database = database,
+                                    subscription = homeDetail.subscription,
+                                    onError = onSwipeFeedback,
+                                    onAbout = { artist, titles -> open(MobileRoute.AboutArtist(artist, titles)) },
+                                    artistId = Eminem.BROWSE_ID,
+                                    fallbackTitle = Eminem.NAME,
+                                    playbackController = playbackController,
+                                    onBack = null,
+                                    onItemClick = ::openItem,
+                                    onSongMenu = { menuItem = it to null },
+                                    onBrowse = { open(MobileRoute.Browse(it)) },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             }
 
                             MobileRoute.Search -> {

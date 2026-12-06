@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.playlistSongs
+import com.metrolist.shared.constants.Eminem
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.cachedRemotePlaylistSections
@@ -66,6 +67,7 @@ import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.withDownloadsPlayable
+import com.metrolist.shared.playback.EminemRadio
 import com.metrolist.shared.playback.fullArtistShelfQueue
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
@@ -104,6 +106,8 @@ import com.metrolist.shared.ui.screens.playlistOrderControlsText
 import com.metrolist.shared.ui.selection.rememberSelectionState
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.utils.ShareUrls
+import com.metrolist.shared.utils.openUrl
+import com.metrolist.shared.utils.tryOpenUrl
 import com.metrolist.shared.viewmodels.AboutArtistViewModel
 import com.metrolist.shared.viewmodels.ArtistSubscriptionState
 import com.metrolist.shared.viewmodels.PlaylistPageLoader
@@ -260,7 +264,9 @@ internal fun MobileArtistScreen(
     subscription: ArtistSubscriptionState,
     fallbackTitle: String? = null,
     playbackController: PlaybackController,
-    onBack: () -> Unit,
+    // Nullable: en la pantalla principal (Eminem) no hay a donde volver,
+    // asi que no se muestra el boton de atras.
+    onBack: (() -> Unit)? = null,
     onAbout: (ArtistItem, List<String>) -> Unit,
     onItemClick: (YTItem) -> Unit,
     onSongMenu: (YTItem) -> Unit,
@@ -269,6 +275,8 @@ internal fun MobileArtistScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    // Eminem Music: la mezcla de Eminem es su propia radio, no la de YouTube.
+    val eminemRadio = remember { EminemRadio(GlobalYouTubeRepository.instance) }
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
@@ -391,8 +399,35 @@ internal fun MobileArtistScreen(
         onPlayAllClick = { playArtistSongs(false) },
         onShuffleClick = { playArtistSongs(true) },
         onMixClick = {
-            allSongs.firstOrNull { !it.isUnavailable }?.let { playbackController.startRadio(it) }
+            if (artistId == Eminem.BROWSE_ID) {
+                scope.launch {
+                    runCatching { eminemRadio.start(playbackController) }
+                        .onFailure { onError(errorText) }
+                }
+            } else {
+                allSongs.firstOrNull { !it.isUnavailable }?.let { playbackController.startRadio(it) }
+            }
         },
+        onSpotifyClick =
+            if (artistId == Eminem.BROWSE_ID) {
+                {
+                    tryOpenUrl(Eminem.SPOTIFY_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(Eminem.SPOTIFY_URL)
+                    }
+                }
+            } else {
+                null
+            },
+        onDeezerClick =
+            if (artistId == Eminem.BROWSE_ID) {
+                {
+                    tryOpenUrl(Eminem.DEEZER_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(Eminem.DEEZER_URL)
+                    }
+                }
+            } else {
+                null
+            },
         contentPadding = PaddingValues(bottom = 88.dp),
         modifier = modifier.fillMaxSize(),
     )

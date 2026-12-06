@@ -40,6 +40,7 @@ import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
+import com.metrolist.shared.constants.filterEminem
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.db.entities.toSongItem
@@ -1538,8 +1539,9 @@ class YouTubeRepository(
         query: String,
         recordSearchHistory: Boolean = false,
     ): List<YTItem> {
-        if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query)
-        return searchOperations.search(query, recordSearchHistory) ?: searchOffline(query)
+        if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query).filterEminem()
+        // Eminem Music: la busqueda solo devuelve resultados de Eminem.
+        return (searchOperations.search(query, recordSearchHistory) ?: searchOffline(query)).filterEminem()
     }
 
     private suspend fun searchOffline(query: String): List<YTItem> {
@@ -1566,8 +1568,16 @@ class YouTubeRepository(
             } else {
                 null
             }
-        if (remote != null) return remote
-        val local = searchOffline(query)
+        if (remote != null) {
+            // Eminem Music: el resumen de busqueda solo muestra a Eminem.
+            return remote.copy(
+                summaries =
+                    remote.summaries
+                        .map { summary -> summary.copy(items = summary.items.filterEminem()) }
+                        .filter { it.items.isNotEmpty() },
+            )
+        }
+        val local = searchOffline(query).filterEminem()
         return SearchSummaryPage(
             listOf(
                 SearchSummary(getString(Res.string.songs), local.filterIsInstance<SongItem>()),
@@ -1635,10 +1645,13 @@ class YouTubeRepository(
             } else {
                 null
             }
-        if (remote != null) return remote
+        if (remote != null) {
+            // Eminem Music: la busqueda filtrada solo devuelve a Eminem.
+            return remote.copy(items = remote.items.filterEminem())
+        }
         check(continuation == null) { "Search continuation failed" }
         val local =
-            searchOffline(query).filter {
+            searchOffline(query).filterEminem().filter {
                 when (filter) {
                     SearchFilter.SONG -> it is SongItem && !it.isPodcast && !it.isVideoSong
                     SearchFilter.VIDEO -> it is SongItem && it.isVideoSong

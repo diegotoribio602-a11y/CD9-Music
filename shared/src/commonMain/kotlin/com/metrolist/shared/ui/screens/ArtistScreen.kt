@@ -53,6 +53,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -233,6 +234,8 @@ fun ArtistScreen(
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
+    onSpotifyClick: (() -> Unit)? = null,
+    onDeezerClick: (() -> Unit)? = null,
     onRefreshClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState? = null,
@@ -288,6 +291,8 @@ fun ArtistScreen(
                 onPlayAllClick = onPlayAllClick,
                 onShuffleClick = onShuffleClick,
                 onMixClick = onMixClick,
+                onSpotifyClick = onSpotifyClick,
+                onDeezerClick = onDeezerClick,
                 onRefreshClick = onRefreshClick,
                 listState = state,
                 contentPadding = contentPadding,
@@ -421,6 +426,8 @@ private fun ArtistScreenContent(
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
+    onSpotifyClick: (() -> Unit)? = null,
+    onDeezerClick: (() -> Unit)? = null,
     onRefreshClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
@@ -531,6 +538,8 @@ private fun ArtistScreenContent(
                     onPlayAllClick = onPlayAllClick,
                     onShuffleClick = onShuffleClick,
                     onMixClick = onMixClick,
+                    onSpotifyClick = onSpotifyClick,
+                    onDeezerClick = onDeezerClick,
                     onSubscribeClick = onSubscribeClick,
                     onUnblockClick = onUnblockClick,
                     description = description.takeIf { onAboutClick == null },
@@ -850,6 +859,8 @@ private fun ArtistHeader(
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
+    onSpotifyClick: (() -> Unit)? = null,
+    onDeezerClick: (() -> Unit)? = null,
     onSubscribeClick: () -> Unit,
     onUnblockClick: () -> Unit,
     description: String?,
@@ -873,6 +884,8 @@ private fun ArtistHeader(
                 onPlayAllClick = onPlayAllClick,
                 onShuffleClick = onShuffleClick,
                 onMixClick = onMixClick,
+                onSpotifyClick = onSpotifyClick,
+                onDeezerClick = onDeezerClick,
                 onSubscribeClick = onSubscribeClick,
                 onUnblockClick = onUnblockClick,
                 onMenuClick = onMenuClick.takeUnless { actionSize == ArtistActionSize.Compact },
@@ -1008,6 +1021,8 @@ private fun ArtistHeaderDetails(
     onPlayAllClick: () -> Unit,
     onShuffleClick: () -> Unit,
     onMixClick: () -> Unit,
+    onSpotifyClick: (() -> Unit)? = null,
+    onDeezerClick: (() -> Unit)? = null,
     onSubscribeClick: () -> Unit,
     onUnblockClick: () -> Unit,
     onMenuClick: (() -> Unit)?,
@@ -1073,6 +1088,34 @@ private fun ArtistHeaderDetails(
             onUnblockClick = onUnblockClick,
             onMenuClick = onMenuClick,
         )
+        // Eminem Music: enlaces a Eminem en Spotify y Deezer, solo cuando
+        // la pantalla del artista los trae (la pagina de Eminem).
+        if (onSpotifyClick != null || onDeezerClick != null) {
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (onSpotifyClick != null) {
+                    OutlinedButton(
+                        onClick = onSpotifyClick,
+                        modifier = Modifier.weight(1f),
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(Res.string.listen_on_spotify))
+                    }
+                }
+                if (onDeezerClick != null) {
+                    OutlinedButton(
+                        onClick = onDeezerClick,
+                        modifier = Modifier.weight(1f),
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(stringResource(Res.string.listen_on_deezer))
+                    }
+                }
+            }
+        }
     }
 }
 
