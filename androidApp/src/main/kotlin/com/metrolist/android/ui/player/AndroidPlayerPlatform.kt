@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -485,12 +487,16 @@ class AndroidPlayerPlatform(
     @Composable
     override fun activeDownloadSongIds(): Set<String> {
         val downloadManager: SongDownloadManager = koinInject()
-        val requests by downloadManager.requests.collectAsState()
-        return remember(requests) {
-            requests
-                .filter { it.state.isRunnable }
-                .mapTo(mutableSetOf()) { it.song.id }
-        }
+        // Map to the active ID set with distinctUntilChanged so byte
+        // progress publishes do not recompose the player controls (and
+        // invalidate the accessibility tree) while downloading.
+        val activeIds by
+            remember(downloadManager) {
+                downloadManager.requests
+                    .map { requests -> requests.filter { it.state.isRunnable }.mapTo(mutableSetOf()) { it.song.id } }
+                    .distinctUntilChanged()
+            }.collectAsState(initial = emptySet())
+        return activeIds
     }
 
     @Composable

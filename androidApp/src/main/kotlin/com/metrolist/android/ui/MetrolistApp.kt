@@ -727,7 +727,14 @@ fun MetrolistApp(
                     ),
                 )
             }
-        val downloadRequests by downloadManager.requests.collectAsState()
+        // Only whether a download is running matters here (top-bar icon).
+        // Collecting the full request list recomposed the whole app on
+        // every progress publish, which made screen-reader gestures lag
+        // while a song played and downloaded at the same time.
+        val hasActiveDownloads by
+            remember(downloadManager) {
+                downloadManager.requests.map { requests -> requests.any { it.state.isRunnable } }.distinctUntilChanged()
+            }.collectAsState(initial = false)
 
         val currentSong by playerConnection.currentSong.collectAsState(initial = null)
         val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -1536,7 +1543,7 @@ fun MetrolistApp(
                                                         }
                                                     }
                                                     if (navigationState.topLevelRoute == Screen.Library &&
-                                                        downloadRequests.any { it.state.isRunnable }
+                                                        hasActiveDownloads
                                                     ) {
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,

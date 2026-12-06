@@ -713,8 +713,8 @@ class SongDownloadManager(
         private const val COMPLETION_NOTIFICATION_ID = 20_000
         internal const val PAUSED_NOTIFICATION_ID = 20_001
         private const val TAG = "SongDownloadManager"
-        private const val NOTIFICATION_THROTTLE_MS = 750L
-        private const val PROGRESS_UPDATE_THROTTLE_MS = 1_000L
+        private const val NOTIFICATION_THROTTLE_MS = 5_000L
+        private const val PROGRESS_UPDATE_THROTTLE_MS = 5_000L
         private var lastNotificationAt = 0L
     }
 }
