@@ -108,7 +108,7 @@ import coil3.compose.LocalPlatformContext
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.auth.YouTubeSessionState
-import com.metrolist.shared.constants.Eminem
+import com.metrolist.shared.constants.CD9
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.modernMiniPlayerHeight
@@ -1013,24 +1013,24 @@ fun MobileApp(
                         }
                         when (route) {
                             MobileRoute.Home -> {
-                                // Eminem Music: la pantalla principal ES Eminem. No hay
+                                // CD9 Music: la pantalla principal ES CD9. No hay
                                 // secciones genericas (listas, recomendaciones, artistas
                                 // similares): al abrir la app se ve su pagina de artista.
                                 val homeArtistEntry =
-                                    remember { MobileRouteEntry(MobileRoute.Artist(Eminem.BROWSE_ID, Eminem.NAME)) }
+                                    remember { MobileRouteEntry(MobileRoute.Artist(CD9.BROWSE_ID, CD9.NAME)) }
                                 DisposableEffect(homeArtistEntry) {
                                     detailStates.attach(homeArtistEntry)
                                     onDispose { detailStates.detach(homeArtistEntry) }
                                 }
                                 val homeDetail = remember(detailStates, homeArtistEntry) { detailStates.entry(homeArtistEntry) }
                                 MobileArtistScreen(
-                                    loader = remember(homeDetail) { homeDetail.artist(Eminem.BROWSE_ID, database) },
+                                    loader = remember(homeDetail) { homeDetail.artist(CD9.BROWSE_ID, database) },
                                     database = database,
                                     subscription = homeDetail.subscription,
                                     onError = onSwipeFeedback,
                                     onAbout = { artist, titles -> open(MobileRoute.AboutArtist(artist, titles)) },
-                                    artistId = Eminem.BROWSE_ID,
-                                    fallbackTitle = Eminem.NAME,
+                                    artistId = CD9.BROWSE_ID,
+                                    fallbackTitle = CD9.NAME,
                                     playbackController = playbackController,
                                     onBack = null,
                                     onItemClick = ::openItem,

@@ -252,22 +252,22 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.diego.eminemmusic"
+        applicationId = "com.diego.cd9music"
         minSdk = 24
         targetSdk = 36
-        versionCode = 15
+        versionCode = 1
         versionName = appVersion
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
 
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
-        // Eminem Music: el actualizador de MetroList esta APAGADO a proposito.
+        // CD9 Music: el actualizador de MetroList esta APAGADO a proposito.
         // La app comprobaba los lanzamientos de MetroList en GitHub y ofrecia
-        // actualizar a MetroList, que no se puede instalar sobre Eminem Music
+        // actualizar a MetroList, que no se puede instalar sobre CD9 Music
         // (otro paquete y otro nombre). Nuestras versiones se entregan por
         // enlace de Drive. No volver a ponerlo en "true" sin decidir antes
-        // adonde deben apuntar las actualizaciones de Eminem Music.
+        // adonde deben apuntar las actualizaciones de CD9 Music.
         buildConfigField("Boolean", "UPDATER_ENABLED", "false")
         buildConfigField("String", "BUNDLED_LANGUAGE_TAGS", "\"${bundledLanguageTags.joinToString(",")}\"")
     }
@@ -300,7 +300,7 @@ android {
             isShrinkResources = true
             ndk.debugSymbolLevel = "FULL"
             optimization.keepRules { ignoreFrom("com.materialkolor:material-kolor-android:5.0.1") }
-            manifestPlaceholders["appLabel"] = "Eminem Music"
+            manifestPlaceholders["appLabel"] = "CD9 Music"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

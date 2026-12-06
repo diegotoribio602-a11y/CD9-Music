@@ -59,9 +59,9 @@ class ArtistDetailsTest {
                   "musicCarouselShelfRenderer":{
                     "header":{"musicCarouselShelfBasicHeaderRenderer":{"title":{"runs":[{"text":"Related artists"}]}}},
                     "contents":[{"musicTwoRowItemRenderer":{
-                      "title":{"runs":[{"text":"Eminem"}]},
-                      "navigationEndpoint":{"browseEndpoint":{"browseId":"UCeminem"}},
-                      "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/eminem.jpg"}]}}}
+                      "title":{"runs":[{"text":"CD9"}]},
+                      "navigationEndpoint":{"browseEndpoint":{"browseId":"UCcd9"}},
+                      "thumbnail":{"musicThumbnailRenderer":{"thumbnail":{"thumbnails":[{"url":"https://example.com/cd9.jpg"}]}}}
                     }}]
                   }
                 }]}}}}]}}
@@ -69,7 +69,7 @@ class ArtistDetailsTest {
                 val parsed = YouTubeArtistParser.parseArtist(repositoryJson.decodeFromString<BrowseResponse>(body), "UC50cent")
                 val parsedHeader = assertIs<ArtistItem>(parsed.sections["header"]?.single())
                 assertEquals(if (hasPortrait) "https://example.com/50-cent.jpg" else null, parsedHeader.thumbnail)
-                assertEquals("Eminem", assertIs<ArtistItem>(parsed.sections["Related artists"]?.single()).title)
+                assertEquals("CD9", assertIs<ArtistItem>(parsed.sections["Related artists"]?.single()).title)
                 var requests = 0
                 val client =
                     client { path ->

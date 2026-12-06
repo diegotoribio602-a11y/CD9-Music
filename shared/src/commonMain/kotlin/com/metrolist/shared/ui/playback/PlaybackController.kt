@@ -147,7 +147,7 @@ interface PlaybackController {
     /**
      * Pone el modo de repeticion directamente. La implementacion de Android
      * lo aplica al reproductor; las demas plataformas lo ignoran por ahora.
-     * Lo usa la radio de Eminem para dejar la repeticion en TODO.
+     * Lo usa la radio de CD9 para dejar la repeticion en TODO.
      */
     fun setRepeatMode(mode: RepeatMode) = Unit
 

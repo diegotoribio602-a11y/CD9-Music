@@ -1088,8 +1088,8 @@ private fun ArtistHeaderDetails(
             onUnblockClick = onUnblockClick,
             onMenuClick = onMenuClick,
         )
-        // Eminem Music: enlaces a Eminem en Spotify y Deezer, solo cuando
-        // la pantalla del artista los trae (la pagina de Eminem).
+        // CD9 Music: enlaces a CD9 en Spotify y Deezer, solo cuando
+        // la pantalla del artista los trae (la pagina de CD9).
         if (onSpotifyClick != null || onDeezerClick != null) {
             Spacer(Modifier.height(12.dp))
             Row(

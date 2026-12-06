@@ -20,12 +20,12 @@
 # ScrobbleManager uses coroutine lambdas that R8 may strip as unreachable.
 -keep class com.metrolist.shared.scrobble.ScrobbleManager$** { *; }
 
-# Eminem Music: la radio solo-Eminem y los enlaces a Spotify/Deezer usan
+# CD9 Music: la radio solo-CD9 y los enlaces a Spotify/Deezer usan
 # lambdas (remember + scope.launch + callbacks) que R8 quita como
 # inalcanzables, igual que ScrobbleManager. Sin estas reglas la radio y
 # los enlaces no llegan al APK aunque el codigo compile.
--keep class com.metrolist.shared.playback.EminemRadio { *; }
--keep class com.metrolist.shared.playback.EminemRadio$* { *; }
--keep class com.metrolist.shared.constants.Eminem { *; }
+-keep class com.metrolist.shared.playback.CD9Radio { *; }
+-keep class com.metrolist.shared.playback.CD9Radio$* { *; }
+-keep class com.metrolist.shared.constants.CD9 { *; }
 -keep class com.metrolist.shared.ui.mobile.MobileDetailScreensKt { *; }
 -keep class com.metrolist.shared.ui.mobile.MobileDetailScreensKt$* { *; }

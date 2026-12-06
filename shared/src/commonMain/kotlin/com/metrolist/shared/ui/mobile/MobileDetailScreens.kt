@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.api.PlaylistNotFoundException
 import com.metrolist.shared.api.playlistSongs
-import com.metrolist.shared.constants.Eminem
+import com.metrolist.shared.constants.CD9
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.cacheRemotePlaylist
 import com.metrolist.shared.db.cachedRemotePlaylistSections
@@ -67,7 +67,7 @@ import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.model.withDownloadsPlayable
-import com.metrolist.shared.playback.EminemRadio
+import com.metrolist.shared.playback.CD9Radio
 import com.metrolist.shared.playback.fullArtistShelfQueue
 import com.metrolist.shared.playlist.PlaylistChanges
 import com.metrolist.shared.playlist.addSongToStoredPlaylist
@@ -264,7 +264,7 @@ internal fun MobileArtistScreen(
     subscription: ArtistSubscriptionState,
     fallbackTitle: String? = null,
     playbackController: PlaybackController,
-    // Nullable: en la pantalla principal (Eminem) no hay a donde volver,
+    // Nullable: en la pantalla principal (CD9) no hay a donde volver,
     // asi que no se muestra el boton de atras.
     onBack: (() -> Unit)? = null,
     onAbout: (ArtistItem, List<String>) -> Unit,
@@ -275,8 +275,8 @@ internal fun MobileArtistScreen(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    // Eminem Music: la mezcla de Eminem es su propia radio, no la de YouTube.
-    val eminemRadio = remember { EminemRadio(GlobalYouTubeRepository.instance) }
+    // CD9 Music: la mezcla de CD9 es su propia radio, no la de YouTube.
+    val cd9Radio = remember { CD9Radio(GlobalYouTubeRepository.instance) }
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
@@ -399,9 +399,9 @@ internal fun MobileArtistScreen(
         onPlayAllClick = { playArtistSongs(false) },
         onShuffleClick = { playArtistSongs(true) },
         onMixClick = {
-            if (artistId == Eminem.BROWSE_ID) {
+            if (artistId == CD9.BROWSE_ID) {
                 scope.launch {
-                    runCatching { eminemRadio.start(playbackController) }
+                    runCatching { cd9Radio.start(playbackController) }
                         .onFailure { onError(errorText) }
                 }
             } else {
@@ -409,20 +409,20 @@ internal fun MobileArtistScreen(
             }
         },
         onSpotifyClick =
-            if (artistId == Eminem.BROWSE_ID) {
+            if (artistId == CD9.BROWSE_ID) {
                 {
-                    tryOpenUrl(Eminem.SPOTIFY_DEEP_LINK) { opened ->
-                        if (!opened) openUrl(Eminem.SPOTIFY_URL)
+                    tryOpenUrl(CD9.SPOTIFY_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(CD9.SPOTIFY_URL)
                     }
                 }
             } else {
                 null
             },
         onDeezerClick =
-            if (artistId == Eminem.BROWSE_ID) {
+            if (artistId == CD9.BROWSE_ID) {
                 {
-                    tryOpenUrl(Eminem.DEEZER_DEEP_LINK) { opened ->
-                        if (!opened) openUrl(Eminem.DEEZER_URL)
+                    tryOpenUrl(CD9.DEEZER_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(CD9.DEEZER_URL)
                     }
                 }
             } else {

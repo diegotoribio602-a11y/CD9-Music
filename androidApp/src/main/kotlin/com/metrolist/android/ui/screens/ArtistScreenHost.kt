@@ -37,7 +37,7 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
-import com.metrolist.shared.constants.Eminem
+import com.metrolist.shared.constants.CD9
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.retry
@@ -49,7 +49,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.playback.EminemRadio
+import com.metrolist.shared.playback.CD9Radio
 import com.metrolist.shared.playback.fullArtistShelfQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -83,7 +83,7 @@ fun ArtistScreenHost(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToAboutArtist: (ArtistItem) -> Unit = {},
-    // Nullable: en la pantalla principal (Eminem) no hay a donde volver,
+    // Nullable: en la pantalla principal (CD9) no hay a donde volver,
     // asi que no se muestra el boton de atras.
     onBackClick: (() -> Unit)? = null,
 ) {
@@ -96,8 +96,8 @@ fun ArtistScreenHost(
     val currentSong = playerConnection?.currentSong?.collectAsState()?.value
     val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
     val scope = rememberCoroutineScope()
-    // Eminem Music: la mezcla de Eminem es su propia radio, no la de YouTube.
-    val eminemRadio = remember { EminemRadio(GlobalYouTubeRepository.instance) }
+    // CD9 Music: la mezcla de CD9 es su propia radio, no la de YouTube.
+    val cd9Radio = remember { CD9Radio(GlobalYouTubeRepository.instance) }
     val context = LocalContext.current
     val uiState by viewModel.shared.uiState.collectAsState()
     val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
@@ -266,14 +266,14 @@ fun ArtistScreenHost(
         onPlayAllClick = { playArtistSongs(false) },
         onShuffleClick = { playArtistSongs(true) },
         onMixClick = {
-            if (artistId == Eminem.BROWSE_ID) {
-                // Eminem Music: la mezcla de Eminem es su propia radio, no
-                // la de YouTube: solo canciones de Eminem, en bucle infinito.
+            if (artistId == CD9.BROWSE_ID) {
+                // CD9 Music: la mezcla de CD9 es su propia radio, no
+                // la de YouTube: solo canciones de CD9, en bucle infinito.
                 scope.launch {
-                    runCatching { eminemRadio.loadPool() }
+                    runCatching { cd9Radio.loadPool() }
                         .onSuccess { pool ->
                             if (pool.isNotEmpty()) {
-                                playerConnection?.playQueue(pool, 0, "Radio de Eminem")
+                                playerConnection?.playQueue(pool, 0, "Radio de CD9")
                                 playerConnection?.setRepeatMode(Player.REPEAT_MODE_ALL)
                             } else {
                                 Toast.makeText(context, playbackErrorText, Toast.LENGTH_SHORT).show()
@@ -294,20 +294,20 @@ fun ArtistScreenHost(
             }
         },
         onSpotifyClick =
-            if (artistId == Eminem.BROWSE_ID) {
+            if (artistId == CD9.BROWSE_ID) {
                 {
-                    tryOpenUrl(Eminem.SPOTIFY_DEEP_LINK) { opened ->
-                        if (!opened) openUrl(Eminem.SPOTIFY_URL)
+                    tryOpenUrl(CD9.SPOTIFY_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(CD9.SPOTIFY_URL)
                     }
                 }
             } else {
                 null
             },
         onDeezerClick =
-            if (artistId == Eminem.BROWSE_ID) {
+            if (artistId == CD9.BROWSE_ID) {
                 {
-                    tryOpenUrl(Eminem.DEEZER_DEEP_LINK) { opened ->
-                        if (!opened) openUrl(Eminem.DEEZER_URL)
+                    tryOpenUrl(CD9.DEEZER_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(CD9.DEEZER_URL)
                     }
                 }
             } else {

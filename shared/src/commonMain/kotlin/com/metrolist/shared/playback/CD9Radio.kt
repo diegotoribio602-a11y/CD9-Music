@@ -1,8 +1,8 @@
 package com.metrolist.shared.playback
 
 import com.metrolist.shared.api.YouTubeRepository
-import com.metrolist.shared.constants.Eminem
-import com.metrolist.shared.constants.filterEminem
+import com.metrolist.shared.constants.CD9
+import com.metrolist.shared.constants.filterCD9
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.RepeatMode
 import com.metrolist.shared.model.SongItem
@@ -12,15 +12,15 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
- * Radio solo de Eminem para Eminem Music.
+ * Radio solo de CD9 para CD9 Music.
  *
  * Carga la pagina del artista, junta sus canciones principales y todas las
- * canciones de sus albumes (y sencillos), filtra por Eminem por si YouTube
+ * canciones de sus albumes (y sencillos), filtra por CD9 por si YouTube
  * cuela algo de otro artista, mezcla la lista y la reproduce en bucle
  * infinito (repetir todo). No es la radio generica de YouTube: nunca suena
  * otro artista.
  */
-class EminemRadio(
+class CD9Radio(
     private val repository: YouTubeRepository,
 ) {
     companion object {
@@ -32,16 +32,16 @@ class EminemRadio(
     }
 
     /**
-     * Junta el repertorio de Eminem: canciones principales + canciones de
-     * cada album/sencillo, filtrado por Eminem y mezclado. Devuelve una lista
+     * Junta el repertorio de CD9: canciones principales + canciones de
+     * cada album/sencillo, filtrado por CD9 y mezclado. Devuelve una lista
      * vacia si no se pudo cargar nada (el llamador muestra el error).
      */
     suspend fun loadPool(): List<SongItem> {
-        val page = repository.getArtist(Eminem.BROWSE_ID)
+        val page = repository.getArtist(CD9.BROWSE_ID)
         val songs = mutableListOf<SongItem>()
 
         // Canciones principales del artista.
-        songs += repository.getArtistSongs(Eminem.BROWSE_ID, page)
+        songs += repository.getArtistSongs(CD9.BROWSE_ID, page)
 
         // Canciones que ya vienen en las secciones de la pagina.
         songs += page.sections.values.flatten().filterIsInstance<SongItem>()
@@ -74,7 +74,7 @@ class EminemRadio(
         }
 
         return songs
-            .filterEminem()
+            .filterCD9()
             .distinctBy { it.id }
             .shuffled()
             .take(MAX_QUEUE_SONGS)
@@ -82,12 +82,12 @@ class EminemRadio(
 
     /**
      * Carga la radio y la reproduce en bucle infinito. Lanza
-     * [IllegalStateException] si no se pudo cargar ninguna cancion de Eminem.
+     * [IllegalStateException] si no se pudo cargar ninguna cancion de CD9.
      */
     suspend fun start(controller: PlaybackController) {
         val pool = loadPool()
-        require(pool.isNotEmpty()) { "No se pudo cargar la radio de Eminem." }
-        controller.playQueue(pool, queueTitle = "Radio de Eminem")
+        require(pool.isNotEmpty()) { "No se pudo cargar la radio de CD9." }
+        controller.playQueue(pool, queueTitle = "Radio de CD9")
         controller.setRepeatMode(RepeatMode.ALL)
     }
 }

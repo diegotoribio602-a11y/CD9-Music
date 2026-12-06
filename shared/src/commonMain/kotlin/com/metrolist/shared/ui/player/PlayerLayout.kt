@@ -1678,7 +1678,7 @@ internal fun PlayerActionRow(
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
     onAltShareClick: (() -> Unit)? = null,
-    // Eminem Music: the song shown in the player, so the Download button
+    // CD9 Music: the song shown in the player, so the Download button
     // can appear in this row. Null hides the button.
     song: SongItem? = null,
 ) {

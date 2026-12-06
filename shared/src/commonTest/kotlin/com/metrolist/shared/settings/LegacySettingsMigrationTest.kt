@@ -722,7 +722,7 @@ class LegacySettingsMigrationTest {
     }
 
     @Test
-    fun eminemPlaybackSafetyDefaultsMigrateOnceAndThenRespectUserChoices() {
+    fun cd9PlaybackSafetyDefaultsMigrateOnceAndThenRespectUserChoices() {
         val backing =
             MapSettings(
                 "settingsMigrationVersion" to 14,
@@ -733,7 +733,7 @@ class LegacySettingsMigrationTest {
         val migrated = Settings(backing)
         assertTrue(migrated.autoSkipNextOnError)
         assertFalse(migrated.stopMusicOnTaskClear)
-        assertTrue(backing.getBoolean("eminemPlaybackSafetyMigrationV1", false))
+        assertTrue(backing.getBoolean("cd9PlaybackSafetyMigrationV1", false))
 
         migrated.autoSkipNextOnError = false
         migrated.stopMusicOnTaskClear = true

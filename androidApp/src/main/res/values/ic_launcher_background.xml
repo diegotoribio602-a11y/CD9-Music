@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Fondos de temporada para el icono (de Eminem Music). -->
+    <!-- Fondos de temporada para el icono (de CD9 Music). -->
     <color name="ic_launcher_background_navidad">#B71C1C</color>
     <color name="ic_launcher_background_ano_nuevo">#6A1B9A</color>
     <color name="ic_launcher_background_san_valentin">#C2185B</color>

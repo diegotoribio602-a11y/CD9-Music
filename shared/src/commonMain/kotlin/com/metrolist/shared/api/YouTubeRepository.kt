@@ -40,7 +40,8 @@ import com.metrolist.shared.auth.YouTubeSyncState
 import com.metrolist.shared.auth.invalidateYouTubeSession
 import com.metrolist.shared.auth.invalidateYouTubeSessionIfCurrent
 import com.metrolist.shared.auth.isExpiredYouTubeSessionResponse
-import com.metrolist.shared.constants.filterEminem
+import com.metrolist.shared.constants.CD9
+import com.metrolist.shared.constants.filterCD9
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.OfflineSongAvailability
 import com.metrolist.shared.db.entities.toSongItem
@@ -851,6 +852,10 @@ class YouTubeRepository(
                 val result = getAllBrowseItems(browseId, params)
                 check(result.complete) { "Artist songs pagination ended before the final page" }
                 result.items
+            }.let { songs ->
+                // CD9 Music: Reproducir todo y Reproduccion aleatoria solo
+                // ponen en cola canciones de CD9.
+                if (channelId == CD9.BROWSE_ID) songs.filterCD9() else songs
             }
         } catch (e: CancellationException) {
             throw e
@@ -1539,9 +1544,9 @@ class YouTubeRepository(
         query: String,
         recordSearchHistory: Boolean = false,
     ): List<YTItem> {
-        if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query).filterEminem()
-        // Eminem Music: la busqueda solo devuelve resultados de Eminem.
-        return (searchOperations.search(query, recordSearchHistory) ?: searchOffline(query)).filterEminem()
+        if (!PlaybackNetworkStateStore.current.connected) return searchOffline(query).filterCD9()
+        // CD9 Music: la busqueda solo devuelve resultados de CD9.
+        return (searchOperations.search(query, recordSearchHistory) ?: searchOffline(query)).filterCD9()
     }
 
     private suspend fun searchOffline(query: String): List<YTItem> {
@@ -1569,15 +1574,15 @@ class YouTubeRepository(
                 null
             }
         if (remote != null) {
-            // Eminem Music: el resumen de busqueda solo muestra a Eminem.
+            // CD9 Music: el resumen de busqueda solo muestra a CD9.
             return remote.copy(
                 summaries =
                     remote.summaries
-                        .map { summary -> summary.copy(items = summary.items.filterEminem()) }
+                        .map { summary -> summary.copy(items = summary.items.filterCD9()) }
                         .filter { it.items.isNotEmpty() },
             )
         }
-        val local = searchOffline(query).filterEminem()
+        val local = searchOffline(query).filterCD9()
         return SearchSummaryPage(
             listOf(
                 SearchSummary(getString(Res.string.songs), local.filterIsInstance<SongItem>()),
@@ -1646,12 +1651,12 @@ class YouTubeRepository(
                 null
             }
         if (remote != null) {
-            // Eminem Music: la busqueda filtrada solo devuelve a Eminem.
-            return remote.copy(items = remote.items.filterEminem())
+            // CD9 Music: la busqueda filtrada solo devuelve a CD9.
+            return remote.copy(items = remote.items.filterCD9())
         }
         check(continuation == null) { "Search continuation failed" }
         val local =
-            searchOffline(query).filterEminem().filter {
+            searchOffline(query).filterCD9().filter {
                 when (filter) {
                     SearchFilter.SONG -> it is SongItem && !it.isPodcast && !it.isVideoSong
                     SearchFilter.VIDEO -> it is SongItem && it.isVideoSong

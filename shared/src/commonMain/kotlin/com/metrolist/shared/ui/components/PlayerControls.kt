@@ -405,7 +405,7 @@ fun PlayerLikeShareButtons(
     onMoreClick: (() -> Unit)? = null,
     isMoreActive: Boolean = false,
     onAltShareClick: (() -> Unit)? = null,
-    // Eminem Music: the song currently shown in the player. When given, a
+    // CD9 Music: the song currently shown in the player. When given, a
     // Download button is shown in this same row (next to Share and Like)
     // instead of hiding the download action under "More options", so Diego
     // can reach it fast with a screen reader.

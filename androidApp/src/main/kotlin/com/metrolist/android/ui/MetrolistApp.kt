@@ -245,7 +245,7 @@ import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
-import com.metrolist.shared.constants.Eminem
+import com.metrolist.shared.constants.CD9
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
@@ -1482,7 +1482,7 @@ fun MetrolistApp(
                                                         title =
                                                             when (navigationState.topLevelRoute) {
                                                                 Screen.Home -> {
-                                                                    Eminem.NAME
+                                                                    CD9.NAME
                                                                 }
 
                                                                 Screen.Library -> {
@@ -2465,7 +2465,7 @@ fun getEntryProvider(
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Home>(metadata = navTabMetadata) { home ->
-            // Eminem Music: la pantalla principal ES Eminem. La app de
+            // CD9 Music: la pantalla principal ES CD9. La app de
             // Android usa MetrolistApp (no el MobileApp compartido de iOS),
             // asi que el cambio de inicio tiene que estar aqui: en lugar de
             // la pantalla generica (listas, recomendaciones) se ve su pagina
@@ -2473,7 +2473,7 @@ fun getEntryProvider(
             // enlaces a Spotify y Deezer.
             CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
                 ArtistScreenHost(
-                    artistId = Eminem.BROWSE_ID,
+                    artistId = CD9.BROWSE_ID,
                     onBackClick = null,
                     onNavigateToAlbum = { albumId, albums, token ->
                         navigator.navigateFrom(
