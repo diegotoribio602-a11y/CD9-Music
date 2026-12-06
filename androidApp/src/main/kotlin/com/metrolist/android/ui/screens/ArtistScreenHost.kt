@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.media3.common.Player
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.ui.component.SwipeGestureHandler
@@ -36,6 +37,7 @@ import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.ArtistViewModel
+import com.metrolist.shared.constants.Eminem
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.retry
@@ -47,6 +49,7 @@ import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistPageResult
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.SongItem
+import com.metrolist.shared.playback.EminemRadio
 import com.metrolist.shared.playback.fullArtistShelfQueue
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.Settings
@@ -58,6 +61,8 @@ import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.screens.ArtistScreen
 import com.metrolist.shared.utils.ShareUrls
+import com.metrolist.shared.utils.openUrl
+import com.metrolist.shared.utils.tryOpenUrl
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -78,7 +83,9 @@ fun ArtistScreenHost(
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
     onNavigateToAboutArtist: (ArtistItem) -> Unit = {},
-    onBackClick: () -> Unit = {},
+    // Nullable: en la pantalla principal (Eminem) no hay a donde volver,
+    // asi que no se muestra el boton de atras.
+    onBackClick: (() -> Unit)? = null,
 ) {
     val shareArtistText = stringResource(Res.string.share_artist)
     val sharePlaylistText = stringResource(Res.string.share_playlist)
@@ -89,6 +96,8 @@ fun ArtistScreenHost(
     val currentSong = playerConnection?.currentSong?.collectAsState()?.value
     val isPlaying = playerConnection?.isPlaying?.collectAsState()?.value == true
     val scope = rememberCoroutineScope()
+    // Eminem Music: la mezcla de Eminem es su propia radio, no la de YouTube.
+    val eminemRadio = remember { EminemRadio(GlobalYouTubeRepository.instance) }
     val context = LocalContext.current
     val uiState by viewModel.shared.uiState.collectAsState()
     val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
@@ -257,14 +266,53 @@ fun ArtistScreenHost(
         onPlayAllClick = { playArtistSongs(false) },
         onShuffleClick = { playArtistSongs(true) },
         onMixClick = {
-            displayArtist?.let { artist ->
+            if (artistId == Eminem.BROWSE_ID) {
+                // Eminem Music: la mezcla de Eminem es su propia radio, no
+                // la de YouTube: solo canciones de Eminem, en bucle infinito.
                 scope.launch {
-                    GlobalYouTubeRepository.instance.startArtistRadio(artist.id).takeIf { it.isNotEmpty() }?.let {
-                        playerConnection?.playQueue(it, 0, artist.title)
+                    runCatching { eminemRadio.loadPool() }
+                        .onSuccess { pool ->
+                            if (pool.isNotEmpty()) {
+                                playerConnection?.playQueue(pool, 0, "Radio de Eminem")
+                                playerConnection?.setRepeatMode(Player.REPEAT_MODE_ALL)
+                            } else {
+                                Toast.makeText(context, playbackErrorText, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .onFailure {
+                            Toast.makeText(context, playbackErrorText, Toast.LENGTH_SHORT).show()
+                        }
+                }
+            } else {
+                displayArtist?.let { artist ->
+                    scope.launch {
+                        GlobalYouTubeRepository.instance.startArtistRadio(artist.id).takeIf { it.isNotEmpty() }?.let {
+                            playerConnection?.playQueue(it, 0, artist.title)
+                        }
                     }
                 }
             }
         },
+        onSpotifyClick =
+            if (artistId == Eminem.BROWSE_ID) {
+                {
+                    tryOpenUrl(Eminem.SPOTIFY_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(Eminem.SPOTIFY_URL)
+                    }
+                }
+            } else {
+                null
+            },
+        onDeezerClick =
+            if (artistId == Eminem.BROWSE_ID) {
+                {
+                    tryOpenUrl(Eminem.DEEZER_DEEP_LINK) { opened ->
+                        if (!opened) openUrl(Eminem.DEEZER_URL)
+                    }
+                }
+            } else {
+                null
+            },
         onRefreshClick = if (LocalIsTv.current) ::refresh else null,
         isSubscribed = viewModel.shared.subscription.isSubscribed,
         subscribeSuccessCount = viewModel.shared.subscription.subscribeSuccessCount,

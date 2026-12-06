@@ -203,7 +203,6 @@ import com.metrolist.android.ui.screens.AutoPlaylistScreen
 import com.metrolist.android.ui.screens.BrowseScreen
 import com.metrolist.android.ui.screens.DownloadsScreen
 import com.metrolist.android.ui.screens.HistoryScreen
-import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
 import com.metrolist.android.ui.screens.LibraryScreen
@@ -246,6 +245,7 @@ import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.innertubex.utils.YouTubeUrlParser
 import com.metrolist.shared.auth.AuthManager
 import com.metrolist.shared.auth.YouTubeSessionState
+import com.metrolist.shared.constants.Eminem
 import com.metrolist.shared.constants.MiniPlayerHeight
 import com.metrolist.shared.constants.ModernMiniPlayerBottomSpacing
 import com.metrolist.shared.constants.WideNavigationRailCollapsedWidth
@@ -266,7 +266,6 @@ import com.metrolist.shared.generated.resources.devtools_title
 import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.filter_library
-import com.metrolist.shared.generated.resources.home
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
 import com.metrolist.shared.generated.resources.lastfm_session_expired_title
 import com.metrolist.shared.generated.resources.listen_together
@@ -364,7 +363,6 @@ import com.metrolist.shared.ui.player.PlayerScreen
 import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.screens.SupportPrompt
 import com.metrolist.shared.ui.screens.pageKey
-import com.metrolist.shared.ui.screens.toHomeSection
 import com.metrolist.shared.ui.settings.SettingsPageId
 import com.metrolist.shared.ui.theme.resolveThemeSeedColor
 import com.metrolist.shared.ui.tv.tvFocusHighlight
@@ -1484,7 +1482,7 @@ fun MetrolistApp(
                                                         title =
                                                             when (navigationState.topLevelRoute) {
                                                                 Screen.Home -> {
-                                                                    stringResource(Res.string.home)
+                                                                    Eminem.NAME
                                                                 }
 
                                                                 Screen.Library -> {
@@ -2466,29 +2464,40 @@ fun getEntryProvider(
     onSearchResultsVisible: (Boolean) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
-        entry<Screen.Home>(metadata = navTabMetadata) {
-            HomeScreen(
-                floatingActionsBottomInset = floatingActionsBottomInset,
-                onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
-                onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
-                onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
-                onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
-                onNavigateToRecognition = { navigator.navigate(Screen.Recognition) },
-                onNavigateToLibrary = { filter ->
-                    filter?.let { Settings.shared.libraryFilter = it }
-                    navigator.navigate(Screen.Library)
-                },
-                onNavigateToBrowse = { browseId, params, title ->
-                    navigator.navigate(Screen.Browse(browseId, params, title))
-                },
-                onNavigateToVideoBrowse = { browseId, params, title ->
-                    navigator.navigate(Screen.Browse(browseId, params, title))
-                },
-                onNavigateToHomeSection = { shelf ->
-                    navigator.navigate(Screen.HomeSection(shelf.pageKey, shelf.title, shelf.toHomeSection()))
-                },
-                scrollToTopEvents = homeScrollToTopEvents,
-            )
+        entry<Screen.Home>(metadata = navTabMetadata) { home ->
+            // Eminem Music: la pantalla principal ES Eminem. La app de
+            // Android usa MetrolistApp (no el MobileApp compartido de iOS),
+            // asi que el cambio de inicio tiene que estar aqui: en lugar de
+            // la pantalla generica (listas, recomendaciones) se ve su pagina
+            // de artista, con sus canciones, sus albumes, su radio y los
+            // enlaces a Spotify y Deezer.
+            CompositionLocalProvider(LocalNavVisibilityScope provides LocalNavAnimatedContentScope.current) {
+                ArtistScreenHost(
+                    artistId = Eminem.BROWSE_ID,
+                    onBackClick = null,
+                    onNavigateToAlbum = { albumId, albums, token ->
+                        navigator.navigateFrom(
+                            home,
+                            Screen.Album(
+                                id = albumId,
+                                gallery = albums.map { AlbumSeed(it.id, it.title, it.thumbnail) },
+                                artworkSource = token,
+                            ),
+                        )
+                    },
+                    onNavigateToPlaylist = { id, thumbnail ->
+                        navigator.navigateFrom(home, Screen.Playlist(id, thumbnailHint = thumbnail))
+                    },
+                    onNavigateToArtist = { artistId -> navigator.navigateFrom(home, Screen.Artist(artistId)) },
+                    onNavigateToPodcast = { podcastId -> navigator.navigateFrom(home, Screen.Podcast(podcastId)) },
+                    onNavigateToBrowse = { browseId, params, title ->
+                        navigator.navigateFrom(home, Screen.Browse(browseId, params, title))
+                    },
+                    onNavigateToAboutArtist = { item ->
+                        navigator.navigateFrom(home, Screen.AboutArtist(item.id, item.title, item))
+                    },
+                )
+            }
         }
 
         entry<Screen.EasterEgg>(metadata = navTabMetadata) {
