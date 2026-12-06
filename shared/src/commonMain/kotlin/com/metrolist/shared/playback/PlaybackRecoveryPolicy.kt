@@ -36,7 +36,11 @@ data class PlaybackRecoveryBudget(
                 lastFailurePositionMs = positionMs,
             )
         }
-        val progressed = lastFailurePositionMs?.let { positionMs - it >= 30_000L } == true
+        // A song that already played healthily must not inherit a spent
+        // start-up budget: a transient mid-song error gets real retries.
+        val progressed =
+            if (lastFailurePositionMs == null) positionMs >= 15_000L
+            else positionMs - lastFailurePositionMs >= 15_000L
         return (if (progressed) starting(nowMs) else this).copy(
             lastFailurePositionMs = positionMs,
             urlRefreshesRemaining = urlRefreshesRemaining,

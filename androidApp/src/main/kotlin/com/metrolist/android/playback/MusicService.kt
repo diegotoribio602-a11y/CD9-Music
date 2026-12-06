@@ -1334,6 +1334,81 @@ class MusicService :
         return false
     }
 
+
+    /**
+     * Diego reported (2026-12-06) a playing song skipping to the next
+     * while he was only navigating the screen, without downloading.
+     * A transient stream error must not skip: retry the SAME song
+     * silently at the same position with a fresh stream and backoff
+     * before any announce/skip. Truly unavailable songs still skip.
+     */
+    private suspend fun recoverSameSongWithFreshRetries(
+        song: SongItem,
+        failedPlaybackInstanceId: Long,
+        queueRequestId: Long,
+        category: PlaybackFailureCategory,
+    ): Boolean {
+        if (category == PlaybackFailureCategory.UNAVAILABLE ||
+            category == PlaybackFailureCategory.PLAYABILITY ||
+            category == PlaybackFailureCategory.RATE_LIMIT ||
+            !PlaybackNetworkStateStore.current.connected ||
+            song.isLocal || song.id.startsWith("local_")
+        ) {
+            return false
+        }
+        val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
+        for (backoffMs in listOf(2_000L, 5_000L, 10_000L)) {
+            if (player.currentPlaybackInstanceId != failedPlaybackInstanceId ||
+                player.latestQueuePlaybackRequestId != queueRequestId ||
+                player.currentSong.value?.id != song.id
+            ) {
+                return false
+            }
+            delay(backoffMs)
+            val recovered =
+                try {
+                    val fresh =
+                        withContext(Dispatchers.IO) {
+                            streamResolver.resolveRemote(
+                                song.id,
+                                hints.copy(playbackClientOverrideId = null),
+                                playbackAudioQuality(),
+                                sourceSong = song,
+                                refresh = true,
+                            )
+                        }
+                    player.prepareAndPlay(
+                        song = song,
+                        resource = fresh,
+                        positionMs = player.getRealtimePositionMs(),
+                        resumePlayback = player.wantsPlayback,
+                        positionMsProvider = player::getRealtimePositionMs,
+                        playWhenReadyProvider = { player.wantsPlayback },
+                        shouldCommit = {
+                            player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                                player.latestQueuePlaybackRequestId == queueRequestId &&
+                                player.currentSong.value?.id == song.id
+                        },
+                        recoveryPlaybackInstanceId = failedPlaybackInstanceId,
+                        seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "fresh-retry-before-skip")),
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    false
+                }
+            if (recovered) {
+                PlaybackEventLog.info(
+                    PlaybackEventKind.RECOVERY,
+                    "Recovered same song with fresh retry instead of skipping.",
+                    videoId = song.id,
+                )
+                return true
+            }
+        }
+        return false
+    }
+
     private suspend fun handleStreamFailure(
         failure: PlaybackFailure,
         freshAudioSession: Boolean = false,
@@ -1415,6 +1490,7 @@ class MusicService :
             if (recoverFromActiveDownload(song, failedPlaybackInstanceId, queueRequestId, failure.playbackPositionMs)) {
                 return
             }
+            if (recoverSameSongWithFreshRetries(song, failedPlaybackInstanceId, queueRequestId, failure.category)) return
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             if (shouldAdvanceAfterPlaybackFailure(
                     player.wantsPlayback,
@@ -1698,6 +1774,7 @@ class MusicService :
                 return
             }
             if (networkFailure) player.pause()
+            if (recoverSameSongWithFreshRetries(song, failedPlaybackInstanceId, queueRequestId, failureCategory)) return
             player.finishInterruptedPlayback(failedPlaybackInstanceId, player.getRealtimePositionMs())
             streamRecoveryBudget = null
             if (shouldAdvanceAfterPlaybackFailure(
