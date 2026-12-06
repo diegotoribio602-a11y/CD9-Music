@@ -1228,12 +1228,35 @@ class MusicService :
         )
     }
 
+    private fun pauseEstablishedSong(song: SongItem?) {
+        // A song that already played >15 s must never be skipped on a
+        // transient error (Diego, 2026-12-06: ~1 minute in, the app said
+        // "no se pudo reproducir" and jumped to the next song). Pause on
+        // the SAME song instead; no finishInterruptedPlayback, which
+        // would stop the player and lose the position.
+        player.pause()
+        if (!player.wantsPlayback) return
+        val title = playbackFailureTitle(song)
+        announcePlaybackMessage(
+            if (title.isBlank()) {
+                "La canción se pausó por un problema de conexión. Toca reproducir para intentarlo de nuevo."
+            } else {
+                "«$title» se pausó por un problema de conexión. Toca reproducir para intentarlo de nuevo."
+            },
+        )
+    }
+
     private suspend fun skipFailedTrackOrStop(
         error: Throwable?,
         song: SongItem? = player.currentSong.value,
         category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(error),
         reasonOverride: String? = null,
+        establishedPlayback: Boolean = false,
     ) {
+        if (establishedPlayback || player.getRealtimePositionMs() > 15_000L) {
+            pauseEstablishedSong(song)
+            return
+        }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
             consecutiveFailureSkips >= MAX_CONSECUTIVE_FAILURE_SKIPS
         ) {
@@ -1347,17 +1370,30 @@ class MusicService :
         failedPlaybackInstanceId: Long,
         queueRequestId: Long,
         category: PlaybackFailureCategory,
+        establishedPlayback: Boolean = false,
+        initiallyExcludedProfiles: Set<String> = emptySet(),
     ): Boolean {
-        if (category == PlaybackFailureCategory.UNAVAILABLE ||
-            category == PlaybackFailureCategory.PLAYABILITY ||
-            category == PlaybackFailureCategory.RATE_LIMIT ||
-            !PlaybackNetworkStateStore.current.connected ||
-            song.isLocal || song.id.startsWith("local_")
+        if (song.isLocal || song.id.startsWith("local_")) return false
+        if (!establishedPlayback &&
+            (category == PlaybackFailureCategory.UNAVAILABLE ||
+                category == PlaybackFailureCategory.PLAYABILITY ||
+                category == PlaybackFailureCategory.RATE_LIMIT ||
+                !PlaybackNetworkStateStore.current.connected)
         ) {
             return false
         }
         val hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
-        for (backoffMs in listOf(2_000L, 5_000L, 10_000L)) {
+        val excludedProfiles = initiallyExcludedProfiles.toMutableSet()
+        player.currentPlaybackResource.value?.profileId?.let(excludedProfiles::add)
+        // Established playback (>15 s already heard): extensive silent
+        // retries with fresh links, excluding each failed profile.
+        val backoffs =
+            if (establishedPlayback) {
+                listOf(1_000L, 2_000L, 4_000L, 8_000L, 15_000L, 30_000L, 45_000L)
+            } else {
+                listOf(2_000L, 5_000L, 10_000L)
+            }
+        for (backoffMs in backoffs) {
             if (player.currentPlaybackInstanceId != failedPlaybackInstanceId ||
                 player.latestQueuePlaybackRequestId != queueRequestId ||
                 player.currentSong.value?.id != song.id
@@ -1365,6 +1401,7 @@ class MusicService :
                 return false
             }
             delay(backoffMs)
+            if (!PlaybackNetworkStateStore.current.connected) continue
             val recovered =
                 try {
                     val fresh =
@@ -1375,6 +1412,7 @@ class MusicService :
                                 playbackAudioQuality(),
                                 sourceSong = song,
                                 refresh = true,
+                                excludedProfiles = excludedProfiles,
                             )
                         }
                     player.prepareAndPlay(
@@ -1397,6 +1435,7 @@ class MusicService :
                 } catch (error: Exception) {
                     false
                 }
+            player.currentPlaybackResource.value?.profileId?.let(excludedProfiles::add)
             if (recovered) {
                 PlaybackEventLog.info(
                     PlaybackEventKind.RECOVERY,
@@ -1418,6 +1457,8 @@ class MusicService :
         val videoId = failure.videoId ?: song.id
         val failedPlaybackInstanceId = failure.playbackInstanceId ?: return
         val queueRequestId = player.latestQueuePlaybackRequestId
+        val establishedPlayback =
+            maxOf(failure.playbackPositionMs, player.getRealtimePositionMs()) > 15_000L
         if (
             videoId != song.id ||
             failedPlaybackInstanceId != player.currentPlaybackInstanceId
@@ -1490,7 +1531,14 @@ class MusicService :
             if (recoverFromActiveDownload(song, failedPlaybackInstanceId, queueRequestId, failure.playbackPositionMs)) {
                 return
             }
-            if (recoverSameSongWithFreshRetries(song, failedPlaybackInstanceId, queueRequestId, failure.category)) return
+            if (recoverSameSongWithFreshRetries(
+                    song, failedPlaybackInstanceId, queueRequestId, failure.category, establishedPlayback,
+                )
+            ) return
+            if (establishedPlayback) {
+                pauseEstablishedSong(song)
+                return
+            }
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             if (shouldAdvanceAfterPlaybackFailure(
                     player.wantsPlayback,
@@ -1774,7 +1822,16 @@ class MusicService :
                 return
             }
             if (networkFailure) player.pause()
-            if (recoverSameSongWithFreshRetries(song, failedPlaybackInstanceId, queueRequestId, failureCategory)) return
+            if (recoverSameSongWithFreshRetries(
+                    song, failedPlaybackInstanceId, queueRequestId, failureCategory,
+                    establishedPlayback, excludedProfiles,
+                )
+            ) return
+            if (establishedPlayback) {
+                streamRecoveryBudget = null
+                pauseEstablishedSong(song)
+                return
+            }
             player.finishInterruptedPlayback(failedPlaybackInstanceId, player.getRealtimePositionMs())
             streamRecoveryBudget = null
             if (shouldAdvanceAfterPlaybackFailure(
