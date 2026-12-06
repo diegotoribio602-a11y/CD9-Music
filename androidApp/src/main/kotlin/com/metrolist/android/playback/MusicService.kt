@@ -440,6 +440,9 @@ class MusicService :
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
             )
+        AudioCacheManager.currentlyPlayingSongId = {
+            if (::player.isInitialized) player.currentSong.value?.id else null
+        }
         restorePlaybackParameters()
         queueCoordinator =
             AndroidQueueCoordinator(

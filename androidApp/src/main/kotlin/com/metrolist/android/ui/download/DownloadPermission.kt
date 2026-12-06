@@ -5,40 +5,20 @@
 
 package com.metrolist.android.ui.download
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
 
+/**
+ * Downloads must never interrupt the song that is playing. Asking for the
+ * notification permission here popped a system alert over the player on the
+ * first download (which a screen reader did not announce clearly) and the
+ * current song was lost. The download itself does not need that permission:
+ * without it Android simply does not show the progress notification, while
+ * the button state and accessibility announcements still report progress.
+ * So this gate is now a pass-through and no alert is shown.
+ */
 @Composable
-fun rememberDownloadPermissionGate(): (() -> Unit) -> Unit {
-    val context = LocalContext.current
-    var pendingDownload by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
-            val action = pendingDownload
-            pendingDownload = null
-            action?.invoke()
-        }
-
-    return remember(context, launcher) {
-        { action ->
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            ) {
-                action()
-            } else {
-                pendingDownload = action
-                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
+fun rememberDownloadPermissionGate(): (() -> Unit) -> Unit =
+    remember {
+        { action -> action() }
     }
-}

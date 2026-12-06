@@ -1120,7 +1120,14 @@ class AudioCacheManager(
                 if (path != previous?.filePath) deleteAudio(path)
                 throw e
             }
-            if (previous != null && previous.filePath != path && !deleteAudio(previous.filePath)) {
+            // Never delete the previous file of the song that is playing
+            // right now: the player may still be reading it, and deleting it
+            // mid-song makes playback fail and skip to another song. The
+            // orphaned cache copy is harmless and cleaned up by eviction.
+            val playingSongId = runCatching { currentlyPlayingSongId?.invoke() }.getOrNull()
+            if (previous != null && previous.filePath != path && previous.songId != playingSongId &&
+                !deleteAudio(previous.filePath)
+            ) {
                 Timber.tag(TAG).w("Could not remove previous audio songId=%s", previous.songId)
             }
             path
@@ -1809,6 +1816,13 @@ class AudioCacheManager(
         }
 
     companion object {
+        /**
+         * Set by MusicService so downloads never delete the audio file of
+         * the song that is currently playing.
+         */
+        @Volatile
+        var currentlyPlayingSongId: (() -> String?)? = null
+
         const val LOCATION_INTERNAL = "INTERNAL"
         const val LOCATION_SHARED_MEDIA = "SHARED_MEDIA"
         const val LOCATION_CUSTOM = "CUSTOM"

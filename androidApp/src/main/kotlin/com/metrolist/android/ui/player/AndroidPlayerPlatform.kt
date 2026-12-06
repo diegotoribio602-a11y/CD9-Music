@@ -2,10 +2,12 @@ package com.metrolist.android.ui.player
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -526,6 +528,25 @@ class AndroidPlayerPlatform(
                             }
                         withContext(Dispatchers.Main) {
                             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            // Announce clearly in Spanish for screen readers:
+                            // downloading must never silently interrupt the
+                            // song that is playing.
+                            val announcement =
+                                if ((queued > 0 || alreadyActiveOrDone > 0) && requestedSongs.size == 1) {
+                                    val title = requestedSongs.first().title.trim()
+                                    if (title.isBlank()) "Descargando la canción." else "Descargando «$title»."
+                                } else {
+                                    message
+                                }
+                            val accessibilityManager =
+                                context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                            if (accessibilityManager?.isEnabled == true) {
+                                val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT)
+                                event.className = AndroidPlayerPlatform::class.java.name
+                                event.packageName = context.packageName
+                                event.text.add(announcement)
+                                accessibilityManager.sendAccessibilityEvent(event)
+                            }
                         }
                     } catch (cancelled: CancellationException) {
                         throw cancelled
