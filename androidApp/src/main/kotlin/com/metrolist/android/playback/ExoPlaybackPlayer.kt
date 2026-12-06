@@ -448,6 +448,10 @@ class ExoPlaybackPlayer(
             .build()
             .apply {
                 createdPlayer = this
+                // ExoPlayer defaults to playWhenReady=true. A fresh player must start paused so merely
+                // opening the app never requests audio focus or reports "playing" to the media session
+                // and stops music in another app. Playback paths set playWhenReady explicitly.
+                playWhenReady = false
                 setAudioSessionId(audioSessionId)
                 setHandleAudioBecomingNoisy(true)
                 normalizationProcessors[this] = normalization
