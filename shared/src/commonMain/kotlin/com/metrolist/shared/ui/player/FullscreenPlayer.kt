@@ -604,6 +604,7 @@ private fun FullscreenControlsOverlay(
                                 onLikeClick = onToggleLike,
                                 onShareClick = onShareSong,
                                 onAltShareClick = onAltShareSong,
+                                song = currentSong?.toSongItem(),
                                 groupHeight = 40.dp,
                                 iconSize = 20.dp,
                             )

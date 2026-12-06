@@ -132,6 +132,7 @@ import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.LyricsEntry
 import com.metrolist.shared.model.RepeatMode
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.lyricsCuratorUrl
 import com.metrolist.shared.model.lyricsProviderUrl
 import com.metrolist.shared.playback.LocalPlayerSession
@@ -501,6 +502,7 @@ internal fun TabletPlayerContent(
                                 onLikeClick = onToggleLike,
                                 onShareClick = onShareSong,
                                 onAltShareClick = onAltShareSong,
+                                song = currentSong?.toSongItem(),
                                 groupHeight = if (compactWidth) 40.dp else 48.dp,
                                 buttonWidth = if (compactWidth) 48.dp else 56.dp,
                                 iconSize = if (compactWidth) 20.dp else 24.dp,
@@ -1630,6 +1632,7 @@ private fun PlayerActionButtons(
                     hapticManager.perform(HapticEvent.PRESS)
                     (onAltShareSong ?: onShareSong).invoke()
                 },
+                song = uiState.currentSong?.toSongItem(),
                 groupHeight = 40.dp,
                 buttonWidth = 48.dp,
                 iconSize = 20.dp,
@@ -1675,6 +1678,9 @@ internal fun PlayerActionRow(
     onShareClick: () -> Unit,
     modifier: Modifier = Modifier,
     onAltShareClick: (() -> Unit)? = null,
+    // Eminem Music: the song shown in the player, so the Download button
+    // can appear in this row. Null hides the button.
+    song: SongItem? = null,
 ) {
     if (isLyricsVisible) {
         val colors =
@@ -1784,6 +1790,7 @@ internal fun PlayerActionRow(
             onLikeClick = onLikeClick,
             onShareClick = onShareClick,
             onAltShareClick = onAltShareClick,
+            song = song,
             groupHeight = 40.dp,
             buttonWidth = 48.dp,
             iconSize = 20.dp,

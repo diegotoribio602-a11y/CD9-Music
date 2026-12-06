@@ -423,6 +423,9 @@ internal class MobilePlayerPlatform(
     override fun rememberSongDownloader(): (List<SongItem>) -> Unit = onDownloadSongs
 
     @Composable
+    override fun rememberDownloadRemover(): (List<String>) -> Unit = onRemoveDownloads
+
+    @Composable
     override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = onAddToPlaylist
 
     @Composable

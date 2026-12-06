@@ -2084,6 +2084,7 @@ fun PlayerScreen(
                                                     hapticManager.perform(HapticEvent.PRESS)
                                                     copyDisplayedSongLink()
                                                 },
+                                                song = currentSong?.toSongItem(),
                                             )
                                         }
                                     }

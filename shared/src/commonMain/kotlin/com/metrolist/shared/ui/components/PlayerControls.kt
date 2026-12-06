@@ -42,6 +42,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,9 +63,11 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
@@ -78,14 +81,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.copied
+import com.metrolist.shared.generated.resources.downloading
 import com.metrolist.shared.generated.resources.link_copied_to_clipboard
 import com.metrolist.shared.generated.resources.loading
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
@@ -93,6 +100,7 @@ import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
+import com.metrolist.shared.ui.player.LocalPlayerPlatform
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -398,6 +406,11 @@ fun PlayerLikeShareButtons(
     onMoreClick: (() -> Unit)? = null,
     isMoreActive: Boolean = false,
     onAltShareClick: (() -> Unit)? = null,
+    // Eminem Music: the song currently shown in the player. When given, a
+    // Download button is shown in this same row (next to Share and Like)
+    // instead of hiding the download action under "More options", so Diego
+    // can reach it fast with a screen reader.
+    song: SongItem? = null,
 ) {
     val isTv = LocalIsTv.current
     val darkTheme = Settings.shared.getCurrentThemeIsDark()
@@ -409,12 +422,45 @@ fun PlayerLikeShareButtons(
 
     val shareInteractionSource = remember { MutableInteractionSource() }
     val likeInteractionSource = remember { MutableInteractionSource() }
+    val downloadInteractionSource = remember { MutableInteractionSource() }
     val hapticFeedback = rememberMetrolistHaptics()
 
     val linkCopiedDesc = stringResource(Res.string.link_copied_to_clipboard)
     val shareDesc = stringResource(Res.string.share)
     val likeDesc = stringResource(Res.string.action_like)
     val moreDesc = stringResource(Res.string.more_options)
+
+    // Download state of the shown song, read live from the downloads
+    // database, so the button always says what is true right now:
+    // "Download" when the song is not downloaded, "Downloading" while the
+    // download runs, "Delete download" once it is downloaded.
+    val platform = LocalPlayerPlatform.current
+    val downloadedSongIds = platform.downloadedSongIds()
+    val downloadSongs = platform.rememberSongDownloader()
+    val removeDownloads = platform.rememberDownloadRemover()
+    val isDownloaded = song?.let { it.id in downloadedSongIds } == true
+    var downloadStarted by remember(song?.id) { mutableStateOf(false) }
+    LaunchedEffect(isDownloaded) {
+        if (isDownloaded) downloadStarted = false
+    }
+    val downloadDesc =
+        when {
+            song == null -> ""
+            isDownloaded -> stringResource(Res.string.remove_download)
+            downloadStarted -> stringResource(Res.string.downloading)
+            else -> stringResource(Res.string.action_download)
+        }
+    val onDownloadClick: (() -> Unit)? =
+        song?.let { current ->
+            {
+                if (current.id in downloadedSongIds) {
+                    removeDownloads(listOf(current.id))
+                } else {
+                    downloadStarted = true
+                    downloadSongs(listOf(current))
+                }
+            }
+        }
 
     val triggerCopied = {
         isCopied = true
@@ -538,6 +584,65 @@ fun PlayerLikeShareButtons(
                                 } else {
                                     handleShareClick()
                                 }
+                                menuState.dismiss()
+                            },
+                        )
+                    },
+                )
+            }
+            // Download button, in this same row (Share | Download | Like), so
+            // it is reachable without opening "More options". It shows the
+            // real state: "Download" when the song is not downloaded,
+            // "Downloading" while the download runs, "Delete download" once
+            // it is downloaded. The live region announces each change to the
+            // screen reader, and the download itself also shows the usual
+            // "Download queued" notice.
+            if (song != null && onDownloadClick != null) {
+                customItem(
+                    buttonGroupContent = {
+                        ToggleButton(
+                            checked = isDownloaded,
+                            onCheckedChange = { onDownloadClick() },
+                            shapes =
+                                if (isTv) {
+                                    ToggleButtonDefaults.shapesFor(groupHeight)
+                                } else {
+                                    ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                },
+                            contentPadding = PaddingValues(0.dp),
+                            colors = buttonColors,
+                            interactionSource = downloadInteractionSource,
+                            modifier =
+                                Modifier
+                                    .size(width = buttonWidth, height = groupHeight)
+                                    .animateWidth(downloadInteractionSource, 12.dp)
+                                    .tvFocusHighlight(
+                                        if (isTv) RoundedCornerShape(50) else RoundedCornerShape(0.dp),
+                                        scale = 1f,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    ).semantics {
+                                        contentDescription = downloadDesc
+                                        liveRegion = LiveRegionMode.Assertive
+                                    },
+                        ) {
+                            Icon(
+                                if (isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(iconSize),
+                            )
+                        }
+                    },
+                    menuContent = { menuState ->
+                        DropdownMenuItem(
+                            leadingIcon = {
+                                Icon(
+                                    if (isDownloaded) MetrolistIcons.Outlined.OfflinePin else MetrolistIcons.Outlined.Download,
+                                    contentDescription = null,
+                                )
+                            },
+                            text = { Text(downloadDesc) },
+                            onClick = {
+                                onDownloadClick()
                                 menuState.dismiss()
                             },
                         )

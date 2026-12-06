@@ -134,6 +134,9 @@ interface PlayerPlatform {
     fun rememberSongDownloader(): (List<SongItem>) -> Unit
 
     @Composable
+    fun rememberDownloadRemover(): (List<String>) -> Unit
+
+    @Composable
     fun rememberPlaylistAdder(): (List<SongItem>) -> Unit
 
     @Composable
