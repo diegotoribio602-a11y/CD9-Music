@@ -32,19 +32,19 @@ class PlaybackLoadControlTest {
         SinglePeriodTimeline(600_000_000, true, false, false, null, MediaItem.fromUri("https://media.example.test/audio"))
 
     @Test
-    fun audioFillsTo120SecondsAndWaitsUntil50SecondsToRefill() {
+    fun audioFillsTo360SecondsAndWaitsUntil50SecondsToRefill() {
         val control = createPlaybackLoadControl()
         val audio = TrackGroup(Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build())
         control.onPrepared(PlayerId.UNSET)
         control.onTracksSelected(parameters(0), TrackGroupArray(audio), arrayOf(FixedTrackSelection(audio, 0)))
         assertTrue(control.shouldContinueLoading(parameters(0)))
         assertTrue(control.shouldContinueLoading(parameters(60_000_000)))
-        assertFalse(control.shouldContinueLoading(parameters(120_000_000)))
+        assertFalse(control.shouldContinueLoading(parameters(360_000_000)))
         assertFalse(control.shouldContinueLoading(parameters(60_000_000)))
         assertFalse(control.shouldContinueLoading(parameters(50_000_000)))
         assertTrue(control.shouldContinueLoading(parameters(49_000_000)))
         assertTrue(control.shouldContinueLoading(parameters(60_000_000)))
-        assertFalse(control.shouldContinueLoading(parameters(120_000_000)))
+        assertFalse(control.shouldContinueLoading(parameters(360_000_000)))
         assertTrue(control.shouldContinueLoading(parameters(0)))
         control.onReleased(PlayerId.UNSET)
     }
@@ -82,7 +82,7 @@ class PlaybackLoadControlTest {
             control.onPrepared(PlayerId.UNSET)
             control.onTracksSelected(parameters(0, itemTimeline = itemTimeline), TrackGroupArray(audio, video), selections)
             assertTrue(control.shouldContinueLoading(parameters(0, itemTimeline = itemTimeline)))
-            assertFalse(control.shouldContinueLoading(parameters(120_000_000, itemTimeline = itemTimeline)))
+            assertFalse(control.shouldContinueLoading(parameters(360_000_000, itemTimeline = itemTimeline)))
             control.onReleased(PlayerId.UNSET)
         }
     }
