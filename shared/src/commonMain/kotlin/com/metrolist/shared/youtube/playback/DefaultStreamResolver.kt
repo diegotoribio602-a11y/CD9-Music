@@ -100,11 +100,15 @@ class DefaultStreamResolver(
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
         // Minting a poToken can take up to ~35 s (process start plus the
-        // attestation challenge). Playback may fall back to a tokenless
-        // profile after 20 s and renew later, but a download needs the
-        // complete file, so tokenized downloads wait for the token.
-        private const val TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS = 45_000L
-        private const val TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS = 60_000L
+        // attestation challenge), and extraction still has to run after it
+        // on a slow phone. Playback may fall back to a tokenless profile
+        // after 20 s and renew later, but a download needs the complete
+        // file, so tokenized downloads wait for the token. The 45 s bound
+        // still cut slow-but-working token preparation and pushed the
+        // download into cut tokenless links.
+        private const val TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS = 75_000L
+        private const val TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS = 90_000L
+        private const val DOWNLOAD_PREFERRED_TIMEOUT_MS = 45_000L
         private const val MAX_ALTERNATE_TRACK_ATTEMPTS = 6
         // Every tokenless (__nopo) profile can be cut by YouTube after roughly a
         // minute, not only VISIONOS: defer them all behind tokenized profiles.
@@ -1062,10 +1066,19 @@ class DefaultStreamResolver(
                 extractPreferred()
             } else {
                 withTimeoutOrNull(
-                    if (requireTokenizedStream) TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS else PREFERRED_CLIENT_TIMEOUT_MS,
+                    when {
+                        requireTokenizedStream -> TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS
+                        download -> DOWNLOAD_PREFERRED_TIMEOUT_MS
+                        else -> PREFERRED_CLIENT_TIMEOUT_MS
+                    },
                 ) {
                     (
-                        if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
+                        // Downloads resolve one transport at a time. Racing
+                        // direct against SABR also races two extractions
+                        // for the same token preparation and cancelling the
+                        // loser can disturb the winner; playback keeps the
+                        // race because starting sound quickly matters there.
+                        if (!download && !extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
                             extractHints.playbackClientOverrideId == null
                         ) {
                             extractAutomaticAudio()

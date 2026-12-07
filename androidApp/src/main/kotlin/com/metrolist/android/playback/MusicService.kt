@@ -1202,6 +1202,15 @@ class MusicService :
         category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(error),
         reasonOverride: String? = null,
     ) {
+        // Last line of defence for Diego's paused-song case: a download
+        // (or its recent failure) must never turn into a terminal
+        // cannot-play announcement for the same paused song.
+        if (song != null && player.currentSong.value?.id == song.id && !player.wantsPlayback &&
+            songDownloadManager.isDownloadGuardActive(song.id)
+        ) {
+            player.pause()
+            return
+        }
         val code = automotivePlaybackErrorCode(error, signedIn = hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie))
         val needsLogin = code == PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
         player.pause()
@@ -1260,18 +1269,24 @@ class MusicService :
 
     private fun pauseSongWhileDownloading(song: SongItem?): Boolean {
         val current = song ?: player.currentSong.value ?: return false
-        if (!songDownloadManager.isDownloadPending(current.id)) return false
-        // Downloading the playing song must never remove it or announce
-        // "no se pudo reproducir": keep the same song paused instead.
+        if (!songDownloadManager.isDownloadGuardActive(current.id)) return false
+        // Downloading the current song must never remove it, announce
+        // "no se pudo reproducir", or skip it. The guard also covers the
+        // minutes right after a failed download, when the queue is no
+        // longer pending. If Diego had already paused it, stay silent and
+        // leave exactly that song paused.
+        val wasWantingPlayback = player.wantsPlayback
         player.pause()
-        val title = playbackFailureTitle(current)
-        announcePlaybackMessage(
-            if (title.isBlank()) {
-                "La canción queda pausada mientras se descarga. Toca reproducir para intentarlo de nuevo."
-            } else {
-                "«$title» queda pausada mientras se descarga. Toca reproducir para intentarlo de nuevo."
-            },
-        )
+        if (wasWantingPlayback) {
+            val title = playbackFailureTitle(current)
+            announcePlaybackMessage(
+                if (title.isBlank()) {
+                    "La canción queda pausada mientras se descarga. Toca reproducir para intentarlo de nuevo."
+                } else {
+                    "«$title» queda pausada mientras se descarga. Toca reproducir para intentarlo de nuevo."
+                },
+            )
+        }
         return true
     }
 
@@ -1361,7 +1376,7 @@ class MusicService :
         queueRequestId: Long,
         positionMs: Long,
     ): Boolean {
-        if (!songDownloadManager.isDownloadPending(song.id) && !audioCacheManager.isDownloaded(song.id)) {
+        if (!songDownloadManager.isDownloadGuardActive(song.id) && !audioCacheManager.isDownloaded(song.id)) {
             return false
         }
         val deadline = SystemClock.elapsedRealtime() + ACTIVE_DOWNLOAD_RECOVERY_TIMEOUT_MS
@@ -1584,6 +1599,17 @@ class MusicService :
             videoId != song.id ||
             failedPlaybackInstanceId != player.currentPlaybackInstanceId
         ) {
+            return
+        }
+        // Diego left this song paused while it downloaded. A disturbed
+        // paused stream is not a playback failure to announce or skip:
+        // keep the same song paused, silently, during the download and
+        // after its failure. A completed download may still recover the
+        // same song from the local file below.
+        if (!player.wantsPlayback && songDownloadManager.isDownloadGuardActive(song.id) &&
+            !audioCacheManager.isDownloaded(song.id)
+        ) {
+            player.pause()
             return
         }
         if (freshAudioSession) {

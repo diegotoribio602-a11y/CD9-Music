@@ -157,6 +157,23 @@ class SabrAudioFetchTest {
         }
 
     @Test
+    fun collectorAcceptsCompleteDurationWhenSizeMetadataDiffers() =
+        runTest {
+            val first = SabrChunk(ByteArray(1024), 0, true, null, null, null)
+            val last = SabrChunk(ByteArray(1024), 1024, false, 0, 0, 240_000)
+            var written = 0L
+            val result =
+                collectSabrAudio(
+                    flowOf(first, last),
+                    contentLength = 4096,
+                    maxBytes = 8192,
+                    expectedDurationMs = 240_000,
+                ) { _, _, count -> written += count }
+            assertEquals(2048L, result)
+            assertEquals(2048L, written)
+        }
+
+    @Test
     fun cancellationStopsProducerAndDoesNotBecomeAShortSuccess() =
         runTest {
             val started = CompletableDeferred<Unit>()

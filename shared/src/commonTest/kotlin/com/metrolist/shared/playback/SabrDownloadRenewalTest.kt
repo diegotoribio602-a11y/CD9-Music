@@ -86,6 +86,66 @@ class SabrDownloadRenewalTest {
         }
 
     @Test
+    fun renewsAfterEarlyCutBeforeProactiveThreshold() =
+        runTest {
+            val starts = mutableListOf<Long>()
+            var renewals = 0
+            val chunks =
+                renewingSabrDownload(
+                    resource,
+                    openStream = { _, start ->
+                        starts += start
+                        flow {
+                            emit(init)
+                            val available = media.filter { it.startMs!! + it.durationMs!! >= start }
+                            if (start == 0L) {
+                                // Clean end after only 15 seconds of media:
+                                // before the old 45-second renewal threshold.
+                                emit(available.first())
+                            } else {
+                                available.forEach { emit(it) }
+                            }
+                        }
+                    },
+                    renew = {
+                        renewals++
+                        it.copy(
+                            profileId = "VISIONOS_SABR__po",
+                            sabrBootstrap = it.sabrBootstrap!!.copy(contentLengthBytes = 9_999),
+                        )
+                    },
+                ).toList()
+            assertEquals(listOf(0L, 15_000L), starts)
+            assertEquals(1, renewals)
+            assertEquals(listOf(init) + media, chunks)
+        }
+
+    @Test
+    fun renewsAfterStreamExceptionWithProgress() =
+        runTest {
+            var opened = 0
+            val chunks =
+                renewingSabrDownload(
+                    resource,
+                    openStream = { _, start ->
+                        opened++
+                        flow {
+                            emit(init)
+                            val available = media.filter { it.startMs!! + it.durationMs!! >= start }
+                            if (opened == 1) {
+                                emit(available.first())
+                                throw IncompleteAudioDownloadException("cut off")
+                            }
+                            available.forEach { emit(it) }
+                        }
+                    },
+                    renew = { it.copy(profileId = "VISIONOS_SABR__po") },
+                ).toList()
+            assertEquals(2, opened)
+            assertEquals(listOf(init) + media, chunks)
+        }
+
+    @Test
     fun rejectsChangedRepresentationBeforeAppendingRenewedBytes() =
         runTest {
             assertFailsWith<IncompleteAudioDownloadException> {

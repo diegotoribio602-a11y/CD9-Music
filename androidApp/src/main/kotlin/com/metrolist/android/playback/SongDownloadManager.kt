@@ -22,6 +22,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.metrolist.android.MainActivity
 import com.metrolist.android.R
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
@@ -70,6 +71,7 @@ class SongDownloadManager(
     private val musicVideoResolver: MusicVideoResolver = MusicVideoResolver(),
 ) {
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
+    private val recentDownloadActivityAt = ConcurrentHashMap<String, Long>()
     private val queueLock = Any()
     private var cancellationRevision = 0L
     private val json = Json { ignoreUnknownKeys = true }
@@ -80,6 +82,21 @@ class SongDownloadManager(
     /** True while this song is queued or actively downloading. */
     internal fun isDownloadPending(songId: String): Boolean =
         readQueue().any { it.song.id == songId && it.state.isRunnable }
+
+    /**
+     * Playback isolation must outlive the download itself. Diego can leave
+     * the current song paused, tap download, and only after the download
+     * fails does the disturbed playback path report an error. At that point
+     * the queue is already FAILED, so checking only QUEUED/RUNNING lets the
+     * app announce "no se pudo reproducir" and skip the paused song. Keep a
+     * short guard after completion/failure as well.
+     */
+    internal fun isDownloadGuardActive(songId: String): Boolean =
+        downloadGuardActive(readQueue(), songId, System.currentTimeMillis(), recentDownloadActivityAt[songId])
+
+    private fun markDownloadActivity(songId: String) {
+        recentDownloadActivityAt[songId] = System.currentTimeMillis()
+    }
 
     private val workerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
     private val persistence =
@@ -177,6 +194,7 @@ class SongDownloadManager(
     suspend fun download(song: SongItem): Boolean =
         withContext(Dispatchers.IO) {
             if (song.id.isBlank() || audioCacheManager.isDownloaded(song.id)) return@withContext false
+            markDownloadActivity(song.id)
             val added = enqueue(listOf(song))
             flushQueueSafely()
             // A second tap for a song that is already queued/running adds
@@ -298,6 +316,7 @@ class SongDownloadManager(
                 return@withContext true
             }
             val song = request.song
+            markDownloadActivity(song.id)
             var transferStarted = false
             try {
                 val currentState = queuedRequests().firstOrNull { it.song.id == song.id }?.state
@@ -372,6 +391,12 @@ class SongDownloadManager(
                                     allowSabr = false,
                                     excludedProfiles = setOf(failed.profileId),
                                     requireTokenizedStream = false,
+                                    quality =
+                                        if (failed.mimeType?.startsWith("audio/mp4", ignoreCase = true) == true) {
+                                            AudioQuality.MP4
+                                        } else {
+                                            null
+                                        },
                                 ),
                             )
                         },
@@ -442,6 +467,7 @@ class SongDownloadManager(
                 }
                 if (shouldAnnounceFailure) announceDownloadFailure(song, failureCode)
             } finally {
+                markDownloadActivity(song.id)
                 val removeCancelledDownload =
                     synchronized(queueLock) {
                         if (transferStarted && task.control.isCancelled) {
@@ -592,7 +618,7 @@ class SongDownloadManager(
                 preferSabr = attempt.preferSabr,
                 allowSabr = attempt.allowSabr,
             )
-        val quality = playbackAudioQuality()
+        val quality = attempt.quality ?: playbackAudioQuality()
         return resolver.resolveRemote(
             song.id,
             hints,
@@ -875,6 +901,7 @@ internal data class DownloadResourceAttempt(
     val allowSabr: Boolean,
     val excludedProfiles: Set<String> = emptySet(),
     val requireTokenizedStream: Boolean = true,
+    val quality: AudioQuality? = null,
 )
 
 internal val DOWNLOAD_RESOURCE_STRATEGIES =
@@ -882,11 +909,28 @@ internal val DOWNLOAD_RESOURCE_STRATEGIES =
         DownloadResourceAttempt(refresh = false, preferSabr = false, allowSabr = true),
         DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true),
         DownloadResourceAttempt(refresh = true, preferSabr = false, allowSabr = false),
+        // YMusic-style complete-file fallback: a direct MP4/M4A audio file
+        // instead of another SABR/WebM representation. This is only a
+        // rescue after the configured quality has failed; it does not add
+        // a format picker or change offline playback.
+        DownloadResourceAttempt(
+            refresh = true,
+            preferSabr = false,
+            allowSabr = false,
+            quality = AudioQuality.MP4,
+        ),
         // Tokenless fallback WITH renewal chaining (SABR renewal / direct
         // resume), so the complete file still arrives when no tokenized
         // link can be prepared on this phone.
         DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true, requireTokenizedStream = false),
         DownloadResourceAttempt(refresh = true, preferSabr = false, allowSabr = false, requireTokenizedStream = false),
+        DownloadResourceAttempt(
+            refresh = true,
+            preferSabr = false,
+            allowSabr = false,
+            requireTokenizedStream = false,
+            quality = AudioQuality.MP4,
+        ),
     )
 
 internal suspend fun <T : Any> downloadWithResourceRefresh(
@@ -898,15 +942,17 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 ) {
     var lastFailure: Exception? = null
     val failedProfiles = mutableSetOf<String>()
-    var tokenizedResolveFailed = false
-    var tokenlessResolveFailed = false
+    var tokenizedResolveTimedOut = false
+    var tokenlessResolveTimedOut = false
     for (strategy in DOWNLOAD_RESOURCE_STRATEGIES) {
-        // If resolving a tokenized link already failed, repeating the same
-        // long token wait for the other tokenized transports only leaves
-        // "Descargando" stuck; go straight to the tokenless-with-renewal
-        // strategies. Same for a failed tokenless resolve.
-        if (strategy.requireTokenizedStream && tokenizedResolveFailed) continue
-        if (!strategy.requireTokenizedStream && tokenlessResolveFailed) continue
+        // Only a resolve timeout justifies skipping the remaining waits in
+        // the same token mode: repeating a long token wait leaves
+        // "Descargando" stuck. A quick NO_PLAYABLE_STREAM verdict is
+        // transport/format-specific, so SABR, direct and direct M4A must
+        // still get their own chance instead of all being skipped after
+        // the first resolve failure.
+        if (strategy.requireTokenizedStream && tokenizedResolveTimedOut) continue
+        if (!strategy.requireTokenizedStream && tokenlessResolveTimedOut) continue
         val attempt = strategy.copy(excludedProfiles = failedProfiles.toSet())
         val resource =
             try {
@@ -916,10 +962,12 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
             } catch (e: Exception) {
                 if (isCancelled()) throw e
                 lastFailure = e
-                if (strategy.requireTokenizedStream) {
-                    tokenizedResolveFailed = true
-                } else {
-                    tokenlessResolveFailed = true
+                val resolveTimedOut =
+                    e is StreamResolveException && e.reason == StreamResolveException.Reason.NETWORK
+                if (resolveTimedOut && strategy.requireTokenizedStream) {
+                    tokenizedResolveTimedOut = true
+                } else if (resolveTimedOut) {
+                    tokenlessResolveTimedOut = true
                 }
                 continue
             }
@@ -1161,6 +1209,28 @@ internal val DownloadQueueState.isRunnable: Boolean
 internal val DownloadQueueState.isTerminal: Boolean
     get() = this == DownloadQueueState.FAILED || this == DownloadQueueState.COMPLETED
 
+internal const val DOWNLOAD_PLAYBACK_GUARD_MS = 3L * 60L * 1000L
+
+internal fun downloadGuardActive(
+    queue: List<DownloadRequest>,
+    songId: String,
+    nowMs: Long,
+    lastActivityAtMs: Long? = null,
+): Boolean {
+    if (lastActivityAtMs != null && nowMs - lastActivityAtMs in 0..DOWNLOAD_PLAYBACK_GUARD_MS) return true
+    return queue.any { request ->
+        request.song.id == songId &&
+            (
+                request.state.isRunnable ||
+                    request.state == DownloadQueueState.PAUSED ||
+                    (
+                        request.state.isTerminal &&
+                            nowMs - request.updatedAt in 0..DOWNLOAD_PLAYBACK_GUARD_MS
+                    )
+            )
+    }
+}
+
 internal fun Iterable<DownloadQueueState>.isTerminalBatch(): Boolean = any() && all { it.isTerminal }
 
 internal fun downloadCompletionSummary(queue: List<DownloadRequest>): Pair<Int, Int>? {
@@ -1183,9 +1253,12 @@ internal fun downloadFailureCode(error: Throwable): DownloadFailureCode {
 
         causes.any { it is SocketException || it is SocketTimeoutException || it is UnknownHostException } -> DownloadFailureCode.NETWORK
 
+        // NO_PLAYABLE_STREAM means resolution failed before a complete
+        // file was even offered; calling that "YouTube did not provide the
+        // complete audio" misstates the failure. Reserve INCOMPLETE for a
+        // transfer that really ended short.
         causes.any {
-            it is IncompleteAudioDownloadException || it is SabrProtocolException ||
-                (it is StreamResolveException && it.reason == StreamResolveException.Reason.NO_PLAYABLE_STREAM)
+            it is IncompleteAudioDownloadException || it is SabrProtocolException
         } -> DownloadFailureCode.INCOMPLETE
 
         else -> DownloadFailureCode.OTHER

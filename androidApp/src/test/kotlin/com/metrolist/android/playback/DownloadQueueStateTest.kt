@@ -1,5 +1,6 @@
 package com.metrolist.android.playback
 
+import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrBootstrap
@@ -289,6 +290,28 @@ class DownloadQueueStateTest {
         assertEquals(1024L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 8L * 1024L * 1024L)))
         assertEquals(1024L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 0L)))
         assertEquals(64L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 1L)))
+        assertEquals(
+            256L * 1024L,
+            downloadRangeChunkSizeBytes(
+                resource.copy(profileId = "VISIONOS__nopo", rangeChunkSizeBytes = 8L * 1024L * 1024L),
+            ),
+        )
+    }
+
+    @Test
+    fun downloadGuardSurvivesFailureForPausedSong() {
+        val failed =
+            listOf(
+                DownloadRequest(
+                    song("paused"),
+                    DownloadQueueState.FAILED,
+                    enqueuedAt = 1_000L,
+                    updatedAt = 10_000L,
+                ),
+            )
+        assertTrue(downloadGuardActive(failed, "paused", nowMs = 20_000L))
+        assertFalse(downloadGuardActive(failed, "paused", nowMs = 10_000L + DOWNLOAD_PLAYBACK_GUARD_MS + 1L))
+        assertTrue(downloadGuardActive(emptyList(), "paused", nowMs = 20_000L, lastActivityAtMs = 19_000L))
     }
 
     @Test
@@ -311,6 +334,30 @@ class DownloadQueueStateTest {
             // then the tokenless-with-renewal SABR strategy completes.
             assertEquals(listOf(true, false), attempts.map { it.requireTokenizedStream })
             assertTrue(attempts.last().preferSabr)
+        }
+
+    @Test
+    fun quickNoPlayableResolveStillTriesOtherTransportsAndDirectM4a() =
+        runTest {
+            val attempts = mutableListOf<DownloadResourceAttempt>()
+            downloadWithResourceRefresh(
+                resolve = { attempt ->
+                    attempts += attempt
+                    if (attempt.quality != AudioQuality.MP4) {
+                        throw StreamResolveException(
+                            StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                            "no stream for this transport",
+                        )
+                    }
+                    "direct-m4a"
+                },
+            ) { }
+            assertEquals(
+                listOf(false, true, false, false),
+                attempts.map { it.preferSabr },
+            )
+            assertEquals(AudioQuality.MP4, attempts.last().quality)
+            assertTrue(attempts.all { it.requireTokenizedStream })
         }
 
     @Test
@@ -339,6 +386,12 @@ class DownloadQueueStateTest {
         assertEquals(
             DownloadFailureCode.INCOMPLETE,
             downloadFailureCode(DownloadTransferException(IncompleteAudioDownloadException("cut off"))),
+        )
+        assertEquals(
+            DownloadFailureCode.OTHER,
+            downloadFailureCode(
+                StreamResolveException(StreamResolveException.Reason.NO_PLAYABLE_STREAM, "no stream"),
+            ),
         )
     }
 

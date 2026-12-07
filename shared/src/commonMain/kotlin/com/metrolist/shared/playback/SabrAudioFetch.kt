@@ -55,7 +55,12 @@ internal suspend fun collectSabrAudio(
     chunks.collect { chunk ->
         currentCoroutineContext().ensureActive()
         awaitReady()
-        if (chunk.startRange != written || chunk.endRangeExclusive > minOf(contentLength ?: maxBytes, maxBytes)) {
+        // Content-length metadata can disagree with the actual complete
+        // representation. When duration metadata is available, allow the
+        // real bytes up to the safety cap and verify completeness by the
+        // media timeline below; without duration, keep exact-size checks.
+        val byteLimit = if (expectedDurationMs != null) maxBytes else minOf(contentLength ?: maxBytes, maxBytes)
+        if (chunk.startRange != written || chunk.endRangeExclusive > byteLimit) {
             throw IncompleteAudioDownloadException("SABR audio has an invalid byte range")
         }
         write(written, chunk.data, chunk.data.size)
@@ -65,18 +70,16 @@ internal suspend fun collectSabrAudio(
         if (start != null && duration != null && start >= 0 && duration >= 0 && start <= Long.MAX_VALUE - duration) {
             endMs = maxOf(endMs, start + duration)
         }
-        onProgress(written, contentLength)
+        onProgress(written, contentLength?.let { maxOf(it, written) })
     }
     currentCoroutineContext().ensureActive()
     awaitReady()
-    if (written < 1024L || (contentLength != null && written != contentLength) ||
-        (
-            expectedDurationMs != null && (
-                expectedDurationMs <= 0 || abs(
-                    endMs - expectedDurationMs,
-                ) > maxOf(2000L, expectedDurationMs / 100)
-            )
-        )
+    val durationComplete =
+        expectedDurationMs != null && expectedDurationMs > 0L && endMs > 0L &&
+            abs(endMs - expectedDurationMs) <= maxOf(2000L, expectedDurationMs / 100)
+    if (written < 1024L ||
+        (contentLength != null && written != contentLength && !durationComplete) ||
+        (expectedDurationMs != null && !durationComplete && endMs > 0L)
     ) {
         throw IncompleteAudioDownloadException("SABR audio ended before the complete track was downloaded")
     }
