@@ -2452,7 +2452,7 @@ class ExoPlaybackPlayer(
                 current.itag != null && current.itag == resource.itag &&
                 current.mimeType == resource.mimeType &&
                 current.codecs == resource.codecs &&
-                current.contentLengthBytes != null && current.contentLengthBytes > 0L &&
+                (current.contentLengthBytes ?: 0L) > 0L &&
                 current.contentLengthBytes == resource.contentLengthBytes &&
                 resource.url.startsWith("https://") && resource.url != current.url
         if (!sameMedia || !shouldCommit()) return false
