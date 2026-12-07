@@ -171,69 +171,52 @@ class BottomSheetInputTest {
         }
 
     @Test
-    fun reversingPlayerMotionKeepsTheCurrentPositionAndTheSameSheet() =
+    fun playerMotionSettlesInstantlyWithoutAnimationFrames() =
         runTest {
             val sheet = expandedSheet(MotionScheme.expressive().defaultSpatialSpec())
             sheet.collapseSoft()
-            advanceTimeBy(96)
             runCurrent()
-            val collapsingPosition = sheet.value
-            assertTrue(collapsingPosition > sheet.collapsedBound && collapsingPosition < sheet.expandedBound)
+            assertTrue(sheet.isCollapsed)
+            assertEquals(100.dp, sheet.value)
 
             sheet.expandSoft()
-            assertEquals(collapsingPosition, sheet.value)
-            assertEquals(EXPANDED_ANCHOR, sheet.targetAnchor)
-            advanceUntilIdle()
+            runCurrent()
             assertTrue(sheet.isExpanded)
+            assertEquals(1000.dp, sheet.value)
 
-            sheet.collapseSoft()
-            advanceUntilIdle()
-            assertTrue(sheet.isCollapsed)
-            sheet.expandSoft()
-            advanceTimeBy(96)
+            sheet.performFling(-500f, null)
             runCurrent()
-            val expandingPosition = sheet.value
-            assertTrue(expandingPosition > sheet.collapsedBound && expandingPosition < sheet.expandedBound)
-
-            sheet.collapseSoft()
-            assertEquals(expandingPosition, sheet.value)
-            advanceUntilIdle()
             assertTrue(sheet.isCollapsed)
+            assertEquals(100.dp, sheet.value)
         }
 
     @Test
-    fun resizingDuringPlayerMotionPreservesProgressAndSettlesAtTheNewAnchor() =
+    fun resizingDuringPlayerMotionSettlesAtTheNewAnchor() =
         runTest {
             val sheet = expandedSheet(MotionScheme.expressive().defaultSpatialSpec())
             sheet.collapseSoft()
-            advanceTimeBy(96)
             runCurrent()
-            val progress = sheet.progress
-            assertTrue(progress > 0f && progress < 1f)
+            assertTrue(sheet.isCollapsed)
 
             sheet.updateBounds(dismissed = 0.dp, expanded = 600.dp, collapsed = 80.dp, targetAnchor = COLLAPSED_ANCHOR)
-            assertEquals(progress, sheet.progress, absoluteTolerance = 0.0001f)
             advanceUntilIdle()
             assertEquals(80.dp, sheet.value)
             assertTrue(sheet.isCollapsed)
             sheet.expandSoft()
-            advanceUntilIdle()
+            runCurrent()
             assertEquals(600.dp, sheet.value)
             assertTrue(sheet.isExpanded)
         }
 
     @Test
-    fun queueSpringAndDragsStopAtThePeekHeightWithoutDismissingTheToolbar() =
+    fun queueSettlesInstantlyAtPeekHeightWithoutDismissing() =
         runTest {
             for (scheme in listOf(MotionScheme.standard(), MotionScheme.expressive())) {
                 val sheet = expandedSheet(scheme.defaultSpatialSpec(), isDismissible = false)
                 sheet.collapseSoft()
-                repeat(80) {
-                    advanceTimeBy(16)
-                    runCurrent()
-                    assertTrue(sheet.value >= sheet.collapsedBound)
-                    assertFalse(sheet.isDismissed)
-                }
+                runCurrent()
+                assertTrue(sheet.value >= sheet.collapsedBound)
+                assertFalse(sheet.isDismissed)
                 assertTrue(sheet.isCollapsed)
 
                 sheet.isDragging = true
@@ -249,34 +232,6 @@ class BottomSheetInputTest {
                 assertFalse(sheet.isDismissed)
                 assertFalse(dismissed)
             }
-        }
-
-    @Test
-    fun resizingTheQueueUpdatesItsPeekBoundAndPreservesMotion() =
-        runTest {
-            val sheet = expandedSheet(MotionScheme.expressive().defaultSpatialSpec(), isDismissible = false)
-            sheet.collapseSoft()
-            advanceTimeBy(96)
-            runCurrent()
-            val progress = sheet.progress
-            assertTrue(progress > 0f && progress < 1f)
-
-            sheet.updateBounds(dismissed = 0.dp, expanded = 600.dp, collapsed = 80.dp, targetAnchor = COLLAPSED_ANCHOR)
-            assertEquals(progress, sheet.progress, absoluteTolerance = 0.0001f)
-            repeat(80) {
-                advanceTimeBy(16)
-                runCurrent()
-                assertTrue(sheet.value >= 80.dp)
-                assertFalse(sheet.isDismissed)
-            }
-            assertEquals(80.dp, sheet.value)
-
-            sheet.updateBounds(dismissed = 0.dp, expanded = 600.dp, collapsed = 0.dp, targetAnchor = COLLAPSED_ANCHOR)
-            assertTrue(sheet.isCollapsed)
-            assertFalse(sheet.isDismissed)
-            sheet.expandSoft()
-            advanceUntilIdle()
-            assertTrue(sheet.isExpanded)
         }
 
     private suspend fun TestScope.expandedSheet(

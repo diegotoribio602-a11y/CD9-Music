@@ -66,8 +66,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -177,7 +176,7 @@ fun BottomSheet(
     val backProgress =
         if (predictiveBack) {
             rememberSheetBackProgress(enabled = backHandlerEnabled && handlesBack) {
-                state.collapse(motionScheme.defaultSpatialSpec()).join()
+                state.collapseSoft()
             }
         } else {
             null
@@ -342,15 +341,13 @@ fun BottomSheet(
                             onEnter = { if (!state.isExpanded) cancelFocusChange() }
                             onExit = { if (state.isExpanded) cancelFocusChange() }
                         }.focusGroup()
-                        .semantics {
-                            // The preserved player stays composed while
-                            // collapsed; without this its whole controls
-                            // tree stays in the accessibility tree next to
-                            // the page underneath, and a screen reader
-                            // traversing both can block the main thread
-                            // into an app-not-responding dialog on exit.
-                            if (!expandedVisible) hideFromAccessibility()
-                        }.graphicsLayer {
+                        .then(
+                            // Prune the whole hidden subtree, not just
+                            // this wrapper: a screen reader must never
+                            // traverse unplaced player controls next to
+                            // the page underneath while leaving.
+                            if (!expandedVisible) Modifier.clearAndSetSemantics { } else Modifier,
+                        ).graphicsLayer {
                             // No full-screen Offscreen layer during sheet
                             // motion: redrawing it (blurred artwork and
                             // all) every frame while collapsing could
@@ -389,9 +386,9 @@ fun BottomSheet(
                     }.focusProperties {
                         onEnter = { if (!miniVisible) cancelFocusChange() }
                     }.focusGroup()
-                    .semantics {
-                        if (!miniVisible) hideFromAccessibility()
-                    }.graphicsLayer {
+                    .then(
+                        if (!miniVisible) Modifier.clearAndSetSemantics { } else Modifier,
+                    ).graphicsLayer {
                         compositingStrategy = if (morphCollapsedContainer) fadeStrategy else CompositingStrategy.ModulateAlpha
                         alpha = miniPlayerAlpha(state.progress).coerceIn(0f, 1f)
                     }.then(
@@ -475,7 +472,6 @@ class BottomSheetState(
             if (!isDragging && !wasAnimating && value != target) animatable.snapTo(target)
             return
         }
-        val velocity = animatable.velocity
         val resizedValue =
             when {
                 !isDragging && !wasAnimating -> {
@@ -507,13 +503,8 @@ class BottomSheetState(
         dismissedBound = lowerBound.coerceAtMost(expanded)
         expandedBound = expanded
         animatable.updateBounds(dismissedBound, expanded)
-        animatable.snapTo(resizedValue)
-        if (wasAnimating) {
-            coroutineScope.launch {
-                animatable.animateTo(target, spatialSpec, initialVelocity = velocity)
-                if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
-            }
-        }
+        animatable.snapTo(if (wasAnimating) target else resizedValue)
+        if (wasAnimating && targetAnchor == DISMISSED_ANCHOR) completeDismissal()
     }
 
     // Animatable bounds are not snapshot state; mirror them so layers and progress follow resizes.
@@ -542,19 +533,16 @@ class BottomSheetState(
     }
 
     fun collapse(animationSpec: AnimationSpec<Dp>): Job {
-        onDismissComplete = null
-        changeAnchor(COLLAPSED_ANCHOR)
-        return coroutineScope.launch {
-            animatable.animateTo(collapsedBound, animationSpec)
-        }
+        // Keep the API, ignore the spec: animated sheet settling redraws
+        // full-screen player content and rebuilds accessibility info
+        // frame after frame, which still stops the app on exit with a
+        // screen reader. Every settle is an instant snap.
+        collapseSoft()
+        return coroutineScope.launch { }
     }
 
     fun expand(animationSpec: AnimationSpec<Dp>) {
-        onDismissComplete = null
-        changeAnchor(EXPANDED_ANCHOR)
-        coroutineScope.launch {
-            animatable.upperBound?.let { animatable.animateTo(it, animationSpec) }
-        }
+        expandSoft()
     }
 
     private fun collapse() {
@@ -600,13 +588,14 @@ class BottomSheetState(
         changeAnchor(DISMISSED_ANCHOR)
         coroutineScope.launch {
             animatable.lowerBound?.let {
-                animatable.animateTo(it, spatialSpec)
+                animatable.snapTo(it)
                 completeDismissal()
             }
         }
     }
 
     internal fun resumeAnimation() {
+        // Name kept for callers; settling is instant, never animated.
         coroutineScope.launch {
             val target =
                 when (targetAnchor) {
@@ -615,7 +604,7 @@ class BottomSheetState(
                     DISMISSED_ANCHOR -> dismissedBound
                     else -> error("Unknown BottomSheet anchor")
                 }
-            animatable.animateTo(target, spatialSpec)
+            animatable.snapTo(target)
             if (targetAnchor == DISMISSED_ANCHOR) completeDismissal()
         }
     }

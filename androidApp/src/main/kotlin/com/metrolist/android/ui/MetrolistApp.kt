@@ -1339,9 +1339,7 @@ fun MetrolistApp(
                         if (shouldShowMiniPlayer && !playerBottomSheetState.isExpanded &&
                             playerBottomSheetState.targetAnchor != EXPANDED_ANCHOR
                         ) {
-                            playerBottomSheetState.collapse(
-                                spring(dampingRatio = 0.9f, stiffness = 700f),
-                            )
+                            playerBottomSheetState.collapseSoft()
                         }
                     }
 
@@ -1869,10 +1867,16 @@ fun MetrolistApp(
                                 onComplete
                             },
                             isCollapsedContentClickable = false,
-                            isExpandable = true,
-                            isDraggableWhenCollapsed = true,
-                            preserveContentWhenCollapsed = true,
-                            morphCollapsedContainer = true,
+                            // No drag settling and no preserved full
+                            // player behind the artist page: both kept
+                            // redrawing/traversing the whole player on
+                            // exit and stopped the app with a screen
+                            // reader. MiniPlayer tap expands; Back or
+                            // close collapses instantly and disposes it.
+                            isExpandable = false,
+                            isDraggableWhenCollapsed = false,
+                            preserveContentWhenCollapsed = false,
+                            morphCollapsedContainer = false,
                             // PlayerScreen owns back (queue/lyrics/
                             // fullscreen first, then close); a second
                             // enabled handler here only raced it.
@@ -1931,6 +1935,8 @@ fun MetrolistApp(
                                 onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
                                 onLyricsVisibleChange = { lyricsVisible = it },
                                 onClose = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     playerBottomSheetState.collapseSoft()
                                     if (usesDirectionalNavigation) {
                                         coroutineScope.launch {
@@ -1940,18 +1946,26 @@ fun MetrolistApp(
                                     }
                                 },
                                 onNavigateToAlbum = { albumId ->
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.Album(albumId))
                                 },
                                 onNavigateToArtist = { artistId ->
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.Artist(artistId))
                                 },
                                 onNavigateToListenTogether = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.ListenTogether)
                                 },
                                 onNavigateToIntegrations = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboardController?.hide()
                                     playerBottomSheetState.collapseSoft()
                                     navigator.navigate(Screen.Integrations)
                                 },
