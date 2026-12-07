@@ -300,6 +300,23 @@ class DownloadQueueStateTest {
     }
 
     @Test
+    fun incompleteCopyFallsBackToAlternateCopyForDownload() =
+        runTest {
+            val attempted = mutableListOf<String>()
+            downloadWithAlternateCopies(
+                original = "selected",
+                alternates = { listOf("alternate") },
+                shouldTryAlternates = ::downloadFailureMayBeCopySpecific,
+            ) { copy ->
+                attempted += copy
+                if (copy == "selected") {
+                    throw DownloadTransferException(IncompleteAudioDownloadException("complete audio not provided"))
+                }
+            }
+            assertEquals(listOf("selected", "alternate"), attempted)
+        }
+
+    @Test
     fun sabrAudioCanBeDownloadedWithoutForcingADirectResource() =
         runTest {
             val direct = PlaybackResource("video", "https://example.test/audio", emptyMap(), null, null, mimeType = "audio/webm")

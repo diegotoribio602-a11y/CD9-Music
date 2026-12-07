@@ -25,6 +25,7 @@ import com.metrolist.android.R
 import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrProtocolException
+import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.download_error_generic
@@ -64,6 +65,7 @@ class SongDownloadManager(
     private val context: Context,
     private val audioCacheManager: AudioCacheManager,
     private val database: MusicDatabase,
+    private val musicVideoResolver: MusicVideoResolver = MusicVideoResolver(),
 ) {
     private val activeDownloads = ConcurrentHashMap<String, DownloadTask>()
     private val queueLock = Any()
@@ -306,8 +308,20 @@ class SongDownloadManager(
                 }
                 showAggregateNotification(force = true)
                 transferStarted = true
+                downloadWithAlternateCopies(
+                    original = song,
+                    alternates = {
+                        // Same strict matcher as playback: same title/artist,
+                        // explicitness respected, clean copy only as rescue.
+                        musicVideoResolver.resolveAlternateTracks(song)
+                            .filter { it.id != song.id }
+                            .take(MAX_ALTERNATE_DOWNLOAD_ATTEMPTS)
+                    },
+                    isCancelled = { task.control.isCancelled },
+                    shouldTryAlternates = ::downloadFailureMayBeCopySpecific,
+                ) { candidate ->
                 downloadWithResourceRefresh(
-                    resolve = { attempt -> resolve(song, attempt) },
+                    resolve = { attempt -> resolve(candidate, attempt) },
                     isCancelled = { task.control.isCancelled },
                     profileId = { it.profileId },
                     // A download must never invalidate the attestation/profile
@@ -327,6 +341,7 @@ class SongDownloadManager(
                         publishProgress(task)
                         showAggregateNotification()
                     }
+                }
                 }
                 synchronized(queueLock) {
                     if (!task.control.isCancelled) {
@@ -796,6 +811,74 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
     }
     throw checkNotNull(lastFailure)
 }
+
+
+/**
+ * A resolved copy can still fail to deliver the complete file (the
+ * "YouTube no ha facilitado el archivo de audio completo" announcement):
+ * every SABR/direct/range strategy for that videoId is exhausted, yet the
+ * same song on another album may download fine. Playback already rescues
+ * resolution failures with alternate copies; downloads need the same rescue
+ * for transfer failures. The stored song identity stays the selected song;
+ * only the source copy changes, and complete-length verification in
+ * AudioCacheManager still applies to whichever copy succeeds.
+ */
+internal suspend fun <T : Any> downloadWithAlternateCopies(
+    original: T,
+    alternates: suspend () -> List<T>,
+    isCancelled: () -> Boolean = { false },
+    shouldTryAlternates: (Exception) -> Boolean = { true },
+    downloadCandidate: suspend (T) -> Unit,
+) {
+    try {
+        downloadCandidate(original)
+        return
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (isCancelled() || !shouldTryAlternates(e)) throw e
+        var lastFailure: Exception = e
+        val copies =
+            try {
+                alternates()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (lookupFailure: Exception) {
+                Timber.tag("SongDownloadManager").w(lookupFailure, "alternate download lookup failed")
+                emptyList()
+            }
+        for (copy in copies) {
+            if (isCancelled()) throw lastFailure
+            try {
+                downloadCandidate(copy)
+                return
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (copyFailure: Exception) {
+                if (isCancelled() || !shouldTryAlternates(copyFailure)) throw copyFailure
+                lastFailure = copyFailure
+            }
+        }
+        throw lastFailure
+    }
+}
+
+internal fun downloadFailureMayBeCopySpecific(error: Throwable): Boolean {
+    if (downloadFailureCode(error) == DownloadFailureCode.INCOMPLETE) return true
+    val causes = generateSequence(error) { it.cause }.take(16).toList()
+    return causes.any {
+        it is DownloadTransferException ||
+            (it is StreamResolveException && it.reason in setOf(
+                StreamResolveException.Reason.UNAVAILABLE,
+                StreamResolveException.Reason.AGE_RESTRICTED,
+                StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+                StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                StreamResolveException.Reason.UNKNOWN,
+            ))
+    }
+}
+
+internal const val MAX_ALTERNATE_DOWNLOAD_ATTEMPTS = 4
 
 internal fun trackablePlaylistId(playlistId: String): String? = trackedDownloadPlaylistId(playlistId)
 
