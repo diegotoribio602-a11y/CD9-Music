@@ -99,6 +99,12 @@ class DefaultStreamResolver(
         private const val DIRECT_AUDIO_TIMEOUT_MS = 10_000L
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
+        // Minting a poToken can take up to ~35 s (process start plus the
+        // attestation challenge). Playback may fall back to a tokenless
+        // profile after 20 s and renew later, but a download needs the
+        // complete file, so tokenized downloads wait for the token.
+        private const val TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS = 90_000L
+        private const val TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS = 120_000L
         private const val MAX_ALTERNATE_TRACK_ATTEMPTS = 6
         // Every tokenless (__nopo) profile can be cut by YouTube after roughly a
         // minute, not only VISIONOS: defer them all behind tokenized profiles.
@@ -113,6 +119,7 @@ class DefaultStreamResolver(
         val sessionFingerprint: String,
         val networkScope: String,
         val excludedProfiles: Set<String>,
+        val requireTokenizedStream: Boolean,
         val sourceDurationSeconds: Long?,
         val sourceIsLive: Boolean,
     )
@@ -249,7 +256,18 @@ class DefaultStreamResolver(
         sourceSong: SongItem?,
         refresh: Boolean,
         excludedProfiles: Set<String>,
-    ): PlaybackResource = resolveInternal(videoId, hints, audioQuality, sourceSong, refresh, preferLocal = false, excludedProfiles)
+        requireTokenizedStream: Boolean,
+    ): PlaybackResource =
+        resolveInternal(
+            videoId,
+            hints,
+            audioQuality,
+            sourceSong,
+            refresh,
+            preferLocal = false,
+            excludedProfiles = excludedProfiles,
+            requireTokenizedStream = requireTokenizedStream,
+        )
 
     override suspend fun reportPlaybackFailure(
         videoId: String,
@@ -363,13 +381,27 @@ class DefaultStreamResolver(
         refresh: Boolean,
         preferLocal: Boolean = true,
         excludedProfiles: Set<String> = emptySet(),
+        requireTokenizedStream: Boolean = false,
     ): PlaybackResource =
-        withTimeoutOrNull(resolveTimeoutMs.milliseconds) {
+        withTimeoutOrNull(
+            (if (requireTokenizedStream) maxOf(resolveTimeoutMs, TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS) else resolveTimeoutMs)
+                .milliseconds,
+        ) {
             var invalidations = 0
             var resource: PlaybackResource? = null
             while (resource == null) {
                 try {
-                    resource = resolveAttempt(videoId, requestedHints, audioQuality, sourceSong, refresh, preferLocal, excludedProfiles)
+                    resource =
+                        resolveAttempt(
+                            videoId,
+                            requestedHints,
+                            audioQuality,
+                            sourceSong,
+                            refresh,
+                            preferLocal,
+                            excludedProfiles,
+                            requireTokenizedStream,
+                        )
                 } catch (error: ResolutionInvalidatedException) {
                     currentCoroutineContext().ensureActive()
                     stateMutex.withLock { if (closed) throw error }
@@ -396,6 +428,7 @@ class DefaultStreamResolver(
         refresh: Boolean,
         preferLocal: Boolean,
         excludedProfiles: Set<String>,
+        requireTokenizedStream: Boolean,
     ): PlaybackResource {
         val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
         val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
@@ -415,6 +448,7 @@ class DefaultStreamResolver(
                 sessionFingerprint,
                 scope.cacheScope(),
                 excludedProfiles,
+                requireTokenizedStream,
                 sourceSong?.duration?.takeIf { it > 0L },
                 sourceSong?.isLive == true,
             )
@@ -502,6 +536,7 @@ class DefaultStreamResolver(
                         sessionFingerprint,
                         sessionIdentityFingerprint,
                         nowMs,
+                        requireTokenizedStream,
                     )
                 }
             flight.deferred.invokeOnCompletion { job.cancel() }
@@ -532,13 +567,28 @@ class DefaultStreamResolver(
         sessionFingerprint: String,
         sessionIdentityFingerprint: String,
         nowMs: Long,
+        requireTokenizedStream: Boolean,
     ) {
         try {
             val resource =
                 currentExtractionCooldown().run {
                     try {
-                        withTimeout(resolveTimeoutMs.milliseconds) {
-                            resolveUncached(videoId, hints, audioQuality, sourceSong, sessionFingerprint, key.excludedProfiles)
+                        withTimeout(
+                            (if (requireTokenizedStream) {
+                                maxOf(resolveTimeoutMs, TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS)
+                            } else {
+                                resolveTimeoutMs
+                            }).milliseconds,
+                        ) {
+                            resolveUncached(
+                                videoId,
+                                hints,
+                                audioQuality,
+                                sourceSong,
+                                sessionFingerprint,
+                                key.excludedProfiles,
+                                requireTokenizedStream,
+                            )
                         }
                     } catch (error: TimeoutCancellationException) {
                         throw StreamResolveException(
@@ -659,6 +709,7 @@ class DefaultStreamResolver(
         sourceSong: SongItem?,
         sessionFingerprint: String,
         excludedProfiles: Set<String>,
+        requireTokenizedStream: Boolean,
     ): PlaybackResource {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val failureKey = FailureKey(videoId, sessionFingerprint, networkState().cacheScope())
@@ -741,7 +792,7 @@ class DefaultStreamResolver(
         }
 
         val isLive = (hints.isLive == true || sourceSong?.isLive == true) && sourceSong?.duration?.let { it > 0L } != true
-        if (isLive) {
+        if (isLive && !requireTokenizedStream) {
             val hlsResource =
                 resolveHlsStream(
                     videoId,
@@ -811,6 +862,7 @@ class DefaultStreamResolver(
         ): ExtractedStream? =
             try {
                 extractor.extract(extractVideoId, retryHints, exclusions, audioQuality)
+                    ?.takeUnless { requireTokenizedStream && it.profileId.endsWith("__nopo") }
             } catch (error: StreamResolveException) {
                 if (error.reason == StreamResolveException.Reason.NETWORK) throw error
                 lastSelectionFailure = error
@@ -947,6 +999,7 @@ class DefaultStreamResolver(
                 suspend fun attempt(exclusions: Set<String>): ExtractedStream? =
                     try {
                         extractor.extract(alternate.id, alternateHints, exclusions, audioQuality)
+                            ?.takeUnless { requireTokenizedStream && it.profileId.endsWith("__nopo") }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: StreamResolveException) {
@@ -961,7 +1014,7 @@ class DefaultStreamResolver(
                 // tokenless cut profiles wait for the second attempt.
                 val alternateStream =
                     attempt(deferredProfiles)
-                        ?: if (deferredProfiles.isNotEmpty()) {
+                        ?: if (!requireTokenizedStream && deferredProfiles.isNotEmpty()) {
                             attempt(
                                 PlaybackClientCatalog.manifests
                                     .flatMap { listOf("${it.id}__po", "${it.id}__nopo") }
@@ -993,7 +1046,9 @@ class DefaultStreamResolver(
             if (deferredProfiles.isEmpty()) {
                 extractPreferred()
             } else {
-                withTimeoutOrNull(PREFERRED_CLIENT_TIMEOUT_MS) {
+                withTimeoutOrNull(
+                    if (requireTokenizedStream) TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS else PREFERRED_CLIENT_TIMEOUT_MS,
+                ) {
                     (
                         if (!extractHints.wantVideo && !isLive && !extractHints.sabrFirst && extractHints.allowSabr &&
                             extractHints.playbackClientOverrideId == null
@@ -1008,7 +1063,7 @@ class DefaultStreamResolver(
         val preferredFailure = lastSelectionFailure
         val stream =
             (
-                preferredStream ?: extractAlternateTrack() ?: if (deferredProfiles.isNotEmpty()) {
+                preferredStream ?: extractAlternateTrack() ?: if (!requireTokenizedStream && deferredProfiles.isNotEmpty()) {
                     // Last resort only: nothing full-length was playable, so allow the
                     // deferred cut profiles rather than leaving the song silent.
                     extract(
@@ -1023,15 +1078,19 @@ class DefaultStreamResolver(
             )
                 ?: run {
                     val hlsResource =
-                        resolveHlsStream(
+                        if (requireTokenizedStream) {
+                            null
+                        } else {
+                            resolveHlsStream(
                             videoId,
                             extractVideoId,
                             extractWantVideo,
                             counterpartSource,
                             hints.maxVideoHeight,
-                            counterpartPositionMap,
-                            sourceSong?.duration,
-                        )
+                                counterpartPositionMap,
+                                sourceSong?.duration,
+                            )
+                        }
                     if (hlsResource != null) {
                         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                         YtLogger.d(

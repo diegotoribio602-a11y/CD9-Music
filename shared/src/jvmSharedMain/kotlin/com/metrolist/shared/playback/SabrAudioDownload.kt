@@ -70,6 +70,7 @@ suspend fun downloadSabrAudio(
                     ).withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true),
                     quality,
                     refresh = true,
+                    requireTokenizedStream = true,
                 )
             },
         )

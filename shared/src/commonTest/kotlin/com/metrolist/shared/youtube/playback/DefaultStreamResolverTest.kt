@@ -135,6 +135,39 @@ class DefaultStreamResolverTest {
         }
 
     @Test
+    fun tokenizedDownloadNeverFallsBackToTokenlessProfile() =
+        runBlocking {
+            val extractor =
+                RecordingStreamExtractor(
+                    listOf("VISIONOS" to "VISIONOS_0_1__nopo"),
+                )
+            val resolver =
+                DefaultStreamResolver(
+                    extractor,
+                    InnerTube(HttpClient(MockEngine { respondOk() })),
+                    networkStateFlow = null,
+                )
+            try {
+                // Playback may use the tokenless last resort and renew later.
+                assertEquals("VISIONOS_0_1__nopo", resolver.resolve("video").profileId)
+                // A download needs the complete file: tokenless streams can
+                // be cut by YouTube, so they must not be accepted.
+                assertFailsWith<StreamResolveException> {
+                    resolver.resolveRemote(
+                        "video",
+                        ContentHints(),
+                        AudioQuality.AUTO,
+                        refresh = true,
+                        requireTokenizedStream = true,
+                    )
+                }
+                assertTrue(cutoffProfiles.all { it in extractor.lastExcludedClients.orEmpty() })
+            } finally {
+                resolver.close()
+            }
+        }
+
+    @Test
     fun ageRestrictedExplicitTrackPlaysAnotherCopyOfTheSameSong() =
         runBlocking {
             val song =

@@ -534,6 +534,11 @@ class SongDownloadManager(
             sourceSong = song,
             refresh = attempt.refresh,
             excludedProfiles = attempt.excludedProfiles,
+            // A download needs the complete file. Tokenless (__nopo)
+            // streams can start and then be cut by YouTube, so they are
+            // never an acceptable download source; wait for a tokenized
+            // (poToken) profile instead, as iMusic/YMusic does.
+            requireTokenizedStream = true,
         )
     }
 

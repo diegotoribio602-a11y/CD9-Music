@@ -468,6 +468,7 @@ class AndroidPlaybackResourceRecoveryTest {
             sourceSong: SongItem?,
             refresh: Boolean,
             excludedProfiles: Set<String>,
+            requireTokenizedStream: Boolean,
         ): PlaybackResource {
             lastExclusions = excludedProfiles
             check(!onlyProfile || fresh.profileId !in excludedProfiles) { "The only usable profile was excluded" }
