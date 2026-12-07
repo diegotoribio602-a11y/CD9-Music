@@ -159,6 +159,41 @@ class TokenlessStreamRenewalTest {
         }
 
     @Test
+    fun chainedRenewalWaitsForAnotherProgressWindow() =
+        runTest {
+            val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))
+            val positions = MutableStateFlow(0L)
+            var renewals = 0
+            val job =
+                launch {
+                    TokenlessStreamRenewal.observe(resources, positions, { true }) {
+                        renewals++
+                        // In-place renewal emits the fresh tokenless link for
+                        // the same song at the current position.
+                        resources.value =
+                            tokenless.copy(
+                                url = "https://example.test/audio/$renewals",
+                                durationSeconds = 580L,
+                            )
+                        true
+                    }
+                }
+            runCurrent()
+            positions.value = 40_000L
+            runCurrent()
+            assertEquals(1, renewals)
+            // The fresh link must not re-renew immediately just because the
+            // absolute position is past the threshold.
+            positions.value = 79_000L
+            runCurrent()
+            assertEquals(1, renewals)
+            positions.value = 80_000L
+            runCurrent()
+            assertEquals(2, renewals)
+            job.cancelAndJoin()
+        }
+
+    @Test
     fun healthyBufferPostponesRenewalUntilItDrains() =
         runTest {
             val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))

@@ -26,6 +26,11 @@ object TokenlessStreamRenewal {
     // keeps working never swap mid-song at all.
     internal const val RENEW_BUFFER_AHEAD_MS = 30_000L
     internal const val CRITICAL_BUFFER_AHEAD_MS = 10_000L
+
+    // A fresh chained link whose buffer is still critically low must not
+    // re-renew at once: re-resolving cannot fix a slow network and only
+    // competes with playback. Wait for this much progress on the new link.
+    internal const val CHAINED_CRITICAL_MIN_PROGRESS_MS = 20_000L
     internal const val RESOLVE_TIMEOUT_MS = 10_000L
     internal const val RETRY_DELAY_MS = 5_000L
     internal const val MAX_ATTEMPTS = 6
@@ -58,8 +63,19 @@ object TokenlessStreamRenewal {
         bufferedAheadMs: () -> Long = { RENEW_BUFFER_AHEAD_MS },
         renew: suspend (PlaybackResource) -> Boolean,
     ) {
+        // After a successful renewal the fresh tokenless link is emitted as a
+        // new resource for the SAME song, already past the progress threshold
+        // with the same drained buffer that triggered the renewal. Without
+        // remembering that, the absolute-position condition fires again
+        // immediately and the app re-resolves the link over and over for the
+        // rest of the song, competing with playback (choppy audio). A chained
+        // renewal must wait for another full window of media progress on the
+        // fresh link; only a genuinely new/restored resource may renew from
+        // its absolute position.
+        var lastRenewedVideoId: String? = null
         resources.collectLatest { resource ->
             if (resource == null || !needsRenewal(resource)) return@collectLatest
+            val chainedRenewal = resource.videoId == lastRenewedVideoId
             var previousPosition = positions.value
             var mediaProgress = 0L
             repeat(MAX_ATTEMPTS) { attempt ->
@@ -71,12 +87,18 @@ object TokenlessStreamRenewal {
                     val fullyBuffered =
                         resource.durationSeconds?.takeIf { it > 0L }?.let { position + bufferedAhead >= it * 1_000L - 2_000L } == true
                     val dueByProgress =
-                        (mediaProgress >= BACKGROUND_RENEW_AFTER_MEDIA_MS || position >= BACKGROUND_RENEW_AFTER_MEDIA_MS) &&
+                        (mediaProgress >= BACKGROUND_RENEW_AFTER_MEDIA_MS ||
+                            (!chainedRenewal && position >= BACKGROUND_RENEW_AFTER_MEDIA_MS)) &&
                             bufferedAhead <= RENEW_BUFFER_AHEAD_MS
-                    val criticallyDrained = position >= 15_000L && bufferedAhead <= CRITICAL_BUFFER_AHEAD_MS
+                    val criticallyDrained =
+                        bufferedAhead <= CRITICAL_BUFFER_AHEAD_MS &&
+                            if (chainedRenewal) mediaProgress >= CHAINED_CRITICAL_MIN_PROGRESS_MS else position >= 15_000L
                     isActive() && !nearEnd && !fullyBuffered && (dueByProgress || criticallyDrained)
                 }
-                if (renew(resource)) return@collectLatest
+                if (renew(resource)) {
+                    lastRenewedVideoId = resource.videoId
+                    return@collectLatest
+                }
                 if (attempt < MAX_ATTEMPTS - 1) delay(RETRY_DELAY_MS)
             }
         }
