@@ -55,8 +55,8 @@ internal val directMediaHttpClient =
 
 class HttpRangeInputStream(
     private val httpClient: OkHttpClient = directMediaHttpClient,
-    private val url: String,
-    private val requestHeaders: Map<String, String>,
+    url: String,
+    requestHeaders: Map<String, String>,
     mediaSize: Long = DEFAULT_ESTIMATED_MEDIA_SIZE,
     private val chunkSize: Int = DEFAULT_CHUNK_SIZE,
     initialChunkSize: Int? = null,
@@ -71,6 +71,12 @@ class HttpRangeInputStream(
 ) : InputStream(),
     SeekableMediaInput,
     PlaybackPositionInput {
+    @Volatile
+    private var url: String = url
+
+    @Volatile
+    private var requestHeaders: Map<String, String> = requestHeaders
+
     private val prefetchScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val chunkSemaphore = Semaphore(MAX_CONCURRENT_CHUNK_REQUESTS)
     private var position = 0L
@@ -159,6 +165,28 @@ class HttpRangeInputStream(
         get() = failure
 
     override fun updatePlaybackPosition(positionMs: Long) = Unit
+
+    /**
+     * Point future range requests at a fresh link for the identical media
+     * (same size/format, verified by the caller). Already-buffered chunks and
+     * the playing decoder are untouched, so renewal is inaudible. An in-flight
+     * request that fails on the old link retries against the new one.
+     */
+    fun updateUrl(
+        newUrl: String,
+        newHeaders: Map<String, String>,
+    ): Boolean =
+        synchronized(this) {
+            if (closed) {
+                false
+            } else {
+                url = newUrl
+                requestHeaders = newHeaders
+                streamExpired = false
+                failure = null
+                true
+            }
+        }
 
     override fun read(): Int {
         val byte = ByteArray(1)
@@ -444,12 +472,14 @@ class HttpRangeInputStream(
                     withContext(Dispatchers.IO) {
                         if (acquirePermit) chunkSemaphore.acquire()
                         try {
+                            val currentUrl = url
+                            val currentHeaders = requestHeaders
                             val request =
                                 Request
                                     .Builder()
-                                    .url(url)
+                                    .url(currentUrl)
                                     .apply {
-                                        requestHeaders.forEach { (name, value) -> header(name, value) }
+                                        currentHeaders.forEach { (name, value) -> header(name, value) }
                                     }.header("Accept", "*/*")
                                     .header("Accept-Encoding", "identity")
                                     .header("Range", "bytes=$start-$end")

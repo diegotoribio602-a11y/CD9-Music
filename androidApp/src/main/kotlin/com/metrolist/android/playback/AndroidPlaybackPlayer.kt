@@ -277,6 +277,16 @@ interface AndroidPlaybackPlayer {
 
     fun cancelNext()
 
+    /**
+     * Renew the playing direct stream's link in place when [resource] is the
+     * same song in the identical format: no player swap, no audible chop.
+     * Returns false when a warmed replacement player is needed instead.
+     */
+    fun renewActiveDirectStream(
+        resource: PlaybackResource,
+        shouldCommit: () -> Boolean,
+    ): Boolean = false
+
     fun invalidateActiveStreamForNetworkChange()
 
     suspend fun refreshPlaybackResource(wantVideo: Boolean): Boolean

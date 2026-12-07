@@ -68,6 +68,47 @@ class HttpRangeInputStreamTest {
     }
 
     @Test
+    fun updateUrlRedirectsFutureRangesToTheFreshLink() {
+        val hosts = mutableListOf<String?>()
+        val bytes = ByteArray(32) { it.toByte() }
+        val client =
+            OkHttpClient
+                .Builder()
+                .addInterceptor { chain ->
+                    hosts += chain.request().url.host
+                    val (start, end) =
+                        checkNotNull(chain.request().header("Range")).removePrefix("bytes=").split('-').map(String::toLong)
+                    Response
+                        .Builder()
+                        .request(chain.request())
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(206)
+                        .message("Partial Content")
+                        .header("Content-Range", "bytes $start-$end/${bytes.size}")
+                        .body(bytes.copyOfRange(start.toInt(), end.toInt() + 1).toResponseBody())
+                        .build()
+                }.build()
+        try {
+            HttpRangeInputStream(
+                httpClient = client,
+                url = "https://old.example.test/audio",
+                requestHeaders = emptyMap(),
+                mediaSize = bytes.size.toLong(),
+                chunkSize = 16,
+                initialChunkSize = 16,
+            ).use { input ->
+                assertContentEquals(bytes.copyOfRange(0, 16), input.readNBytes(16))
+                assertTrue(input.updateUrl("https://fresh.example.test/audio", emptyMap()))
+                assertContentEquals(bytes.copyOfRange(16, 32), input.readNBytes(16))
+                assertEquals(listOf("old.example.test", "fresh.example.test"), hosts)
+            }
+        } finally {
+            client.connectionPool.evictAll()
+            client.dispatcher.executorService.shutdownNow()
+        }
+    }
+
+    @Test
     fun transferBudgetRespectsProbeAndMaximumRangeSizes() {
         assertEquals(81_920, transferSizedChunkLimit(65_536, elapsedMs = 4_000, targetMs = 5_000, maxChunkSize = 1_048_576))
         assertEquals(65_536, transferSizedChunkLimit(81_920, elapsedMs = 10_000, targetMs = 5_000, maxChunkSize = 1_048_576))

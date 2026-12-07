@@ -19,6 +19,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 object TokenlessStreamRenewal {
     const val RENEW_AFTER_MEDIA_MS = 45_000L
     internal const val BACKGROUND_RENEW_AFTER_MEDIA_MS = 40_000L
+
+    // A healthy buffer means the current link is still delivering: swapping the
+    // source then only risks an audible chop. Renew only once the buffer ahead
+    // has drained to this level (or is critically low), so songs whose link
+    // keeps working never swap mid-song at all.
+    internal const val RENEW_BUFFER_AHEAD_MS = 30_000L
+    internal const val CRITICAL_BUFFER_AHEAD_MS = 10_000L
     internal const val RESOLVE_TIMEOUT_MS = 10_000L
     internal const val RETRY_DELAY_MS = 5_000L
     internal const val MAX_ATTEMPTS = 6
@@ -48,6 +55,7 @@ object TokenlessStreamRenewal {
         resources: StateFlow<PlaybackResource?>,
         positions: StateFlow<Long>,
         isActive: () -> Boolean,
+        bufferedAheadMs: () -> Long = { RENEW_BUFFER_AHEAD_MS },
         renew: suspend (PlaybackResource) -> Boolean,
     ) {
         resources.collectLatest { resource ->
@@ -59,8 +67,14 @@ object TokenlessStreamRenewal {
                     mediaProgress += (position - previousPosition).coerceAtLeast(0L)
                     previousPosition = position
                     val nearEnd = resource.durationSeconds?.takeIf { it > 0L }?.let { it * 1_000L - position <= 15_000L } == true
-                    isActive() && !nearEnd &&
-                        (mediaProgress >= BACKGROUND_RENEW_AFTER_MEDIA_MS || position >= BACKGROUND_RENEW_AFTER_MEDIA_MS)
+                    val bufferedAhead = bufferedAheadMs().coerceAtLeast(0L)
+                    val fullyBuffered =
+                        resource.durationSeconds?.takeIf { it > 0L }?.let { position + bufferedAhead >= it * 1_000L - 2_000L } == true
+                    val dueByProgress =
+                        (mediaProgress >= BACKGROUND_RENEW_AFTER_MEDIA_MS || position >= BACKGROUND_RENEW_AFTER_MEDIA_MS) &&
+                            bufferedAhead <= RENEW_BUFFER_AHEAD_MS
+                    val criticallyDrained = position >= 15_000L && bufferedAhead <= CRITICAL_BUFFER_AHEAD_MS
+                    isActive() && !nearEnd && !fullyBuffered && (dueByProgress || criticallyDrained)
                 }
                 if (renew(resource)) return@collectLatest
                 if (attempt < MAX_ATTEMPTS - 1) delay(RETRY_DELAY_MS)

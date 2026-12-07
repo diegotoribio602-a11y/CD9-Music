@@ -159,6 +159,51 @@ class TokenlessStreamRenewalTest {
         }
 
     @Test
+    fun healthyBufferPostponesRenewalUntilItDrains() =
+        runTest {
+            val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))
+            val positions = MutableStateFlow(0L)
+            var bufferedAhead = 90_000L
+            var renewals = 0
+            val job =
+                launch {
+                    TokenlessStreamRenewal.observe(resources, positions, { true }, bufferedAheadMs = { bufferedAhead }) {
+                        renewals++
+                        true
+                    }
+                }
+            runCurrent()
+            positions.value = 60_000L
+            runCurrent()
+            assertEquals(0, renewals)
+            bufferedAhead = 30_000L
+            positions.value = 61_000L
+            runCurrent()
+            assertEquals(1, renewals)
+            job.cancelAndJoin()
+        }
+
+    @Test
+    fun criticallyDrainedBufferRenewsBeforeTheProgressThreshold() =
+        runTest {
+            val resources = MutableStateFlow<PlaybackResource?>(tokenless.copy(durationSeconds = 580L))
+            val positions = MutableStateFlow(0L)
+            var renewals = 0
+            val job =
+                launch {
+                    TokenlessStreamRenewal.observe(resources, positions, { true }, bufferedAheadMs = { 5_000L }) {
+                        renewals++
+                        true
+                    }
+                }
+            runCurrent()
+            positions.value = 20_000L
+            runCurrent()
+            assertEquals(1, renewals)
+            job.cancelAndJoin()
+        }
+
+    @Test
     fun seekingBackDoesNotPostponeRenewalPastTheSessionCutoff() =
         runTest {
             val resources = MutableStateFlow<PlaybackResource?>(tokenless)

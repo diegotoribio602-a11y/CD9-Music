@@ -135,7 +135,7 @@ private const val SCREEN_OFF_FOCUS_RECOVERY_DELAY_MS = 800L
 private const val RELEASE_STATS_TIMEOUT_MS = 2_000L
 private const val MUSIC_VIDEO_TAG = "MusicVideo"
 private const val RESTART_CURRENT_ITEM_THRESHOLD_MS = 5_000L
-private const val SWITCH_READY_BUFFER_MS = 500L
+private const val SWITCH_READY_BUFFER_MS = 1_500L
 private const val SWITCH_RETARGET_THRESHOLD_MS = 100L
 private const val MAX_SWITCH_RETARGETS = 3
 private const val STATE_UPDATE_INTERVAL_MS = 100L
@@ -409,7 +409,7 @@ class ExoPlaybackPlayer(
     private val a2dpMonitor = BluetoothA2dpMonitor(this.context) { maybeRecoverAudioOutput(a2dpStateChanged = true) }
 
     private fun createPlayer(
-        bufferForPlaybackMs: Int = 2_000,
+        bufferForPlaybackMs: Int = 4_000,
         role: AndroidPlaybackPlayerRole = AndroidPlaybackPlayerRole.PRIMARY,
         audioSessionId: Int = sharedAudioSessionId,
     ): ExoPlayer {
@@ -2048,29 +2048,10 @@ class ExoPlaybackPlayer(
         player: ExoPlayer,
         parameters: PlaybackParameters = player.playbackParameters,
     ) {
-        val resource =
-            if (player === exo) {
-                currentResource
-            } else if (player === nextPlayer) {
-                nextResource
-            } else {
-                null
-            }
-        val normalizationGain = normalizationProcessors[player]?.normalizationGain
-        val canOffload =
-            player === exo && normalizationGain != null &&
-                (nextPlaylistIndex == C.INDEX_UNSET || nextResource.normalizationGain() == 1f) &&
-                AudioOffloadEligibility(
-                    equalizer = EqualizerProfiles.configuration,
-                    normalizationGain = normalizationGain,
-                    skipSilence = Settings.shared.skipSilence,
-                    speed = parameters.speed,
-                    pitch = parameters.pitch,
-                    crossfade = Settings.shared.crossfadeEnabled,
-                    meterActive = AudioSpectrumMeter.hasConsumers.value,
-                    audioResourceAvailable = resource != null,
-                    outputFailed = offloadFailed,
-                ).canOffload
+        // Audio offload stays OFF (as in M Music by default): engaging it after
+        // every source swap and its sleep stalls chop the audio on this phone.
+        // Normal decoding is smooth and the battery cost is negligible here.
+        val canOffload = false
         val mode =
             if (canOffload) AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED else AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
         val current = player.trackSelectionParameters.audioOffloadPreferences
@@ -2453,6 +2434,43 @@ class ExoPlaybackPlayer(
         )
         if (previousInstance > 0L) previousReporter.onPlaybackStopped(previousInstance, previousPosition)
         retirePlaybackReporter(previousReporter)
+        return true
+    }
+
+    override fun renewActiveDirectStream(
+        resource: PlaybackResource,
+        shouldCommit: () -> Boolean,
+    ): Boolean {
+        val current = currentResource ?: return false
+        val source = activeAudioSource as? HttpRangeInputStream ?: return false
+        // Only the identical media can continue byte-for-byte on a fresh link:
+        // same song, format and size, direct audio with no video or SABR.
+        val sameMedia =
+            !current.isSabr && !resource.isSabr && !current.hasVideo && !resource.hasVideo &&
+                !current.isLive && !resource.isLive &&
+                current.videoId == resource.videoId &&
+                current.itag != null && current.itag == resource.itag &&
+                current.mimeType == resource.mimeType &&
+                current.codecs == resource.codecs &&
+                current.contentLengthBytes != null && current.contentLengthBytes > 0L &&
+                current.contentLengthBytes == resource.contentLengthBytes &&
+                resource.url.startsWith("https://") && resource.url != current.url
+        if (!sameMedia || !shouldCommit()) return false
+        if (!source.updateUrl(resource.url, resource.headers)) return false
+        val renewed =
+            current.playbackTracking?.clientPlaybackNonce?.let(resource::withClientPlaybackNonce) ?: resource
+        currentResource = renewed
+        _currentPlaybackResource.value = renewed
+        normalizationProcessors[exo]?.resource = renewed
+        applyPlaybackGains()
+        PlaybackEventLog.info(
+            PlaybackEventKind.RECOVERY,
+            "Tokenless stream renewed in place without replacing the player.",
+            videoId = renewed.videoId,
+            clientName = renewed.clientName,
+            profileId = renewed.profileId,
+            details = mapOf("positionMs" to getRealtimePositionMs().toString(), "previousProfile" to current.profileId),
+        )
         return true
     }
 
@@ -3972,6 +3990,11 @@ private fun buildDirectDataSourceFactory(
                 mediaSize = size,
                 chunkSize = directMediaChunkSize(resource, video),
                 targetRequestDurationMs = if (video) null else 2_000L,
+                // Fetch the next ranges ahead in the background (as desktop
+                // already does) so a slow range never starves the decoder and
+                // a tokenless link delivers as much of the song as possible
+                // while it is still valid.
+                prefetchAhead = !video,
                 cacheCapture =
                     if (!video && Settings.shared.maxSongCacheSize != 0) {
                         DirectPlaybackCache.begin(

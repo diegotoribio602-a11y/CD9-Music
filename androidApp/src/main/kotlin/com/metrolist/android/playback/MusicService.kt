@@ -1039,6 +1039,9 @@ class MusicService :
                     player.wantsPlayback && !player.playbackTransitionPending.value && !transitions.isCrossfading &&
                         !castManager.state.value.isConnected && !AndroidDeviceConnect.manager.remote.isFollowing
                 },
+                bufferedAheadMs = {
+                    (player.bufferedPosition.value - player.getRealtimePositionMs()).coerceAtLeast(0L)
+                },
             ) { resource ->
                 val song = player.currentSong.value ?: return@observe false
                 val instance = player.currentPlaybackInstanceId
@@ -1066,17 +1069,25 @@ class MusicService :
                         )
                     },
                 ) { fresh ->
-                    player.prepareAndPlay(
-                        song,
-                        fresh,
-                        positionMs = player.getRealtimePositionMs(),
-                        resumePlayback = player.wantsPlayback,
-                        positionMsProvider = player::getRealtimePositionMs,
-                        playWhenReadyProvider = { player.wantsPlayback },
-                        shouldCommit = isCurrent,
-                        recoveryPlaybackInstanceId = instance,
-                        seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "tokenless_renewal")),
-                    )
+                    // Same-format fresh link: swap the URL inside the playing
+                    // stream instead of replacing the player, so there is no
+                    // audible chop at all. Only a different format needs the
+                    // warmed replacement player below.
+                    if (player.renewActiveDirectStream(fresh, isCurrent)) {
+                        true
+                    } else {
+                        player.prepareAndPlay(
+                            song,
+                            fresh,
+                            positionMs = player.getRealtimePositionMs(),
+                            resumePlayback = player.wantsPlayback,
+                            positionMsProvider = player::getRealtimePositionMs,
+                            playWhenReadyProvider = { player.wantsPlayback },
+                            shouldCommit = isCurrent,
+                            recoveryPlaybackInstanceId = instance,
+                            seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "tokenless_renewal")),
+                        )
+                    }
                 }
             }
         }

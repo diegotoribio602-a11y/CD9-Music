@@ -422,6 +422,7 @@ internal class IosPlaybackController(
                 player.currentPlaybackResource,
                 player.currentPosition,
                 isActive = { player.isPlaying.value && pendingPlayback.value == null && !player.isCrossfadeReportingActive.value },
+                bufferedAheadMs = { (player.bufferedPosition.value - player.currentPositionMs()).coerceAtLeast(0L) },
             ) { resource ->
                 val song = player.currentSong.value ?: return@observe false
                 val instance = player.playbackInstance.value?.first
