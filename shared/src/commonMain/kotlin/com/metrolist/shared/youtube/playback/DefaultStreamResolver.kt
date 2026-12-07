@@ -965,7 +965,8 @@ class DefaultStreamResolver(
                             attempt(
                                 PlaybackClientCatalog.manifests
                                     .flatMap { listOf("${it.id}__po", "${it.id}__nopo") }
-                                    .filterNot { it in deferredProfiles },
+                                    .filterNot { it in deferredProfiles }
+                                    .toSet(),
                             )
                         } else {
                             null
