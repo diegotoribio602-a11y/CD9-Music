@@ -1832,7 +1832,7 @@ fun MetrolistApp(
                                         }
                                     }.then(
                                         if (!isAndroidTv ||
-                                            (isLandscape && (Settings.shared.immersivePlayer || playerBottomSheetState.progress > 0f))
+                                            (isLandscape && (Settings.shared.immersivePlayer || isPlayerExpandedOrExpanding))
                                         ) {
                                             Modifier
                                         } else {
@@ -1873,6 +1873,10 @@ fun MetrolistApp(
                             isDraggableWhenCollapsed = true,
                             preserveContentWhenCollapsed = true,
                             morphCollapsedContainer = true,
+                            // PlayerScreen owns back (queue/lyrics/
+                            // fullscreen first, then close); a second
+                            // enabled handler here only raced it.
+                            backHandlerEnabled = false,
                             collapsedContent = {
                                 if (shouldRenderMiniPlayer) {
                                     MiniPlayer(

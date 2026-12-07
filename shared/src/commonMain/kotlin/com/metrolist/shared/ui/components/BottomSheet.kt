@@ -10,7 +10,6 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.DraggableState
@@ -308,8 +307,12 @@ fun BottomSheet(
                         val color = if (style != null) lerp(style.color.copy(alpha = 1f), expandedColor, progress) else expandedColor
                         drawOutline(outline, color)
                     }
-                    if (outline is Outline.Generic) {
+                    if (outline is Outline.Generic && progress > 0f && progress < 1f) {
                         // Bound retained player content to the Expressive path during sheet motion.
+                        // Settled collapsed/expanded needs no path clip:
+                        // clipping the full player (blurred artwork and
+                        // all) by a generic path on every redraw is
+                        // main-thread work with nothing to bound.
                         clipPath(outline.path) { this@drawWithContent.drawContent() }
                     } else {
                         drawContent()
@@ -339,7 +342,15 @@ fun BottomSheet(
                             onEnter = { if (!state.isExpanded) cancelFocusChange() }
                             onExit = { if (state.isExpanded) cancelFocusChange() }
                         }.focusGroup()
-                        .graphicsLayer {
+                        .semantics {
+                            // The preserved player stays composed while
+                            // collapsed; without this its whole controls
+                            // tree stays in the accessibility tree next to
+                            // the page underneath, and a screen reader
+                            // traversing both can block the main thread
+                            // into an app-not-responding dialog on exit.
+                            if (!expandedVisible) hideFromAccessibility()
+                        }.graphicsLayer {
                             // No full-screen Offscreen layer during sheet
                             // motion: redrawing it (blurred artwork and
                             // all) every frame while collapsing could
@@ -555,14 +566,29 @@ class BottomSheetState(
     }
 
     fun collapseSoft() {
-        // Short fixed tween instead of the long spatial spring: leaving
-        // the player must finish quickly, not keep the main thread busy
-        // animating full-screen content frame after frame.
-        collapse(tween(durationMillis = 200))
+        // Instant snap, no animation frames at all. Even a short tween
+        // redrew the full-screen player (blurred artwork, generic-path
+        // clip) and rebuilt accessibility info frame after frame while
+        // leaving, which still produced app-not-responding dialogs with
+        // a screen reader. Snapping goes straight to the miniplayer;
+        // playback is untouched.
+        onDismissComplete = null
+        changeAnchor(COLLAPSED_ANCHOR)
+        coroutineScope.launch {
+            animatable.snapTo(collapsedBound)
+        }
     }
 
     fun expandSoft() {
-        expand(spatialSpec)
+        // Instant snap for the same reason as collapseSoft: opening the
+        // player must not animate the full-screen content either. The
+        // player content is preserved while collapsed, so it is ready
+        // to show immediately.
+        onDismissComplete = null
+        changeAnchor(EXPANDED_ANCHOR)
+        coroutineScope.launch {
+            animatable.upperBound?.let { animatable.snapTo(it) }
+        }
     }
 
     fun dismiss(onComplete: (() -> Unit)? = null) {
