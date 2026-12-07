@@ -1393,6 +1393,75 @@ class MusicService :
 
 
     /**
+     * A copy can resolve yet fail when actually played (unavailable /
+     * playability / transport), so resolver-level alternate copies never
+     * run. Before announcing "no se pudo reproducir" or skipping, try
+     * ranked alternate copies of the SAME song (strict title/artist
+     * matcher, explicitness respected) and play one under the selected
+     * song's identity. General: any song, not one title.
+     */
+    private suspend fun recoverSameSongWithAlternateCopies(
+        song: SongItem,
+        positionMs: Long,
+        resumePlayback: Boolean,
+        shouldCommit: () -> Boolean,
+        recoveryPlaybackInstanceId: Long? = null,
+    ): Boolean {
+        if (song.isLocal || song.id.startsWith("local_") || song.isLive || song.isPodcast || song.isUploaded) return false
+        if (!PlaybackNetworkStateStore.current.connected) return false
+        val alternates =
+            try {
+                withContext(Dispatchers.IO) { musicVideoResolver.resolveAlternateTracks(song) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.tag(TAG).w(error, "alternate playback lookup failed")
+                emptyList()
+            }
+        for (alternate in alternates.filter { it.id != song.id }.take(4)) {
+            if (!shouldCommit()) return false
+            val recovered =
+                try {
+                    val hints = alternate.toAndroidContentHints(wantVideo = false)
+                    val fresh =
+                        withContext(Dispatchers.IO) {
+                            streamResolver.resolveRemote(
+                                alternate.id,
+                                hints.copy(playbackClientOverrideId = null),
+                                playbackAudioQuality(),
+                                sourceSong = alternate,
+                                refresh = true,
+                            )
+                        }
+                    player.prepareAndPlay(
+                        song = song,
+                        resource = fresh,
+                        positionMs = positionMs,
+                        resumePlayback = resumePlayback,
+                        positionMsProvider = player::getRealtimePositionMs,
+                        playWhenReadyProvider = { player.wantsPlayback },
+                        shouldCommit = shouldCommit,
+                        recoveryPlaybackInstanceId = recoveryPlaybackInstanceId,
+                        seekSource = PlaybackSeekSource("recovery", mapOf("reason" to "alternate-copy")),
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    false
+                }
+            if (recovered) {
+                PlaybackEventLog.info(
+                    PlaybackEventKind.RECOVERY,
+                    "Recovered same song from an alternate copy instead of announcing unavailable.",
+                    videoId = song.id,
+                )
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
      * Diego reported (2026-12-06) a playing song skipping to the next
      * while he was only navigating the screen, without downloading.
      * A transient stream error must not skip: retry the SAME song
@@ -1567,6 +1636,18 @@ class MusicService :
             }
             if (recoverSameSongWithFreshRetries(
                     song, failedPlaybackInstanceId, queueRequestId, failure.category, establishedPlayback,
+                )
+            ) return
+            if (recoverSameSongWithAlternateCopies(
+                    song = song,
+                    positionMs = player.getRealtimePositionMs(),
+                    resumePlayback = player.wantsPlayback,
+                    shouldCommit = {
+                        player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                            player.latestQueuePlaybackRequestId == queueRequestId &&
+                            player.currentSong.value?.id == song.id
+                    },
+                    recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
             ) return
             if (establishedPlayback) {
@@ -1859,6 +1940,18 @@ class MusicService :
             if (recoverSameSongWithFreshRetries(
                     song, failedPlaybackInstanceId, queueRequestId, failureCategory,
                     establishedPlayback, excludedProfiles,
+                )
+            ) return
+            if (recoverSameSongWithAlternateCopies(
+                    song = song,
+                    positionMs = player.getRealtimePositionMs(),
+                    resumePlayback = player.wantsPlayback,
+                    shouldCommit = {
+                        player.currentPlaybackInstanceId == failedPlaybackInstanceId &&
+                            player.latestQueuePlaybackRequestId == queueRequestId &&
+                            player.currentSong.value?.id == song.id
+                    },
+                    recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                 )
             ) return
             if (establishedPlayback) {
@@ -2299,6 +2392,13 @@ class MusicService :
                 }
                 return false
             }
+            if (recoverSameSongWithAlternateCopies(
+                    song = playbackSong,
+                    positionMs = targetPosition,
+                    resumePlayback = request.resumePlayback,
+                    shouldCommit = { isCurrentRequest(playbackSong.id, expectedWantVideo = wantVideo) },
+                )
+            ) return true
             playbackFailure?.let { error ->
                 PlaybackErrorReporter.report(
                     error,
