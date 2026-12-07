@@ -1,6 +1,7 @@
 package com.metrolist.android.playback
 
 import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.sabr.SabrBootstrap
 import com.metrolist.innertubex.sabr.SabrFormatId
 import com.metrolist.innertubex.sabr.SabrProtocolException
@@ -289,6 +290,48 @@ class DownloadQueueStateTest {
         assertEquals(1024L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 0L)))
         assertEquals(64L * 1024L, downloadRangeChunkSizeBytes(resource.copy(rangeChunkSizeBytes = 1L)))
     }
+
+    @Test
+    fun tokenizedResolveFailureFallsBackToTokenlessRenewalStrategies() =
+        runTest {
+            val attempts = mutableListOf<DownloadResourceAttempt>()
+            downloadWithResourceRefresh(
+                resolve = { attempt ->
+                    attempts += attempt
+                    if (attempt.requireTokenizedStream) {
+                        throw StreamResolveException(
+                            StreamResolveException.Reason.NETWORK,
+                            "token resolve timed out",
+                        )
+                    }
+                    "tokenless-sabr"
+                },
+            ) { }
+            // One tokenized attempt only (no repeated long token waits),
+            // then the tokenless-with-renewal SABR strategy completes.
+            assertEquals(listOf(true, false), attempts.map { it.requireTokenizedStream })
+            assertTrue(attempts.last().preferSabr)
+        }
+
+    @Test
+    fun resolveTimeoutStillTriesAlternateCopies() =
+        runTest {
+            val attempted = mutableListOf<String>()
+            downloadWithAlternateCopies(
+                original = "selected",
+                alternates = { listOf("alternate") },
+                shouldTryAlternates = ::downloadFailureMayBeCopySpecific,
+            ) { copy ->
+                attempted += copy
+                if (copy == "selected") {
+                    throw StreamResolveException(
+                        StreamResolveException.Reason.NETWORK,
+                        "resolve timed out",
+                    )
+                }
+            }
+            assertEquals(listOf("selected", "alternate"), attempted)
+        }
 
     @Test
     fun incompleteAudioHasAnActionableFailureCode() {

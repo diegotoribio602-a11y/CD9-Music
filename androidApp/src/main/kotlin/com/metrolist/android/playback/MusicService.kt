@@ -261,7 +261,7 @@ class MusicService :
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
         private const val MAX_HEALTHY_REQUEST_HISTORY = 64
         private const val MAX_CONSECUTIVE_FAILURE_SKIPS = 3
-        private const val ACTIVE_DOWNLOAD_RECOVERY_TIMEOUT_MS = 15 * 60_000L
+        private const val ACTIVE_DOWNLOAD_RECOVERY_TIMEOUT_MS = 30_000L
         private const val ACTIVE_DOWNLOAD_RECOVERY_POLL_MS = 500L
         private const val MAX_RADIO_CONTINUATION_PAGES = 10
 
@@ -1258,6 +1258,23 @@ class MusicService :
         )
     }
 
+    private fun pauseSongWhileDownloading(song: SongItem?): Boolean {
+        val current = song ?: player.currentSong.value ?: return false
+        if (!songDownloadManager.isDownloadPending(current.id)) return false
+        // Downloading the playing song must never remove it or announce
+        // "no se pudo reproducir": keep the same song paused instead.
+        player.pause()
+        val title = playbackFailureTitle(current)
+        announcePlaybackMessage(
+            if (title.isBlank()) {
+                "La canción queda pausada mientras se descarga. Toca reproducir para intentarlo de nuevo."
+            } else {
+                "«$title» queda pausada mientras se descarga. Toca reproducir para intentarlo de nuevo."
+            },
+        )
+        return true
+    }
+
     private suspend fun skipFailedTrackOrStop(
         error: Throwable?,
         song: SongItem? = player.currentSong.value,
@@ -1265,6 +1282,7 @@ class MusicService :
         reasonOverride: String? = null,
         establishedPlayback: Boolean = false,
     ) {
+        if (pauseSongWhileDownloading(song)) return
         if (establishedPlayback || player.getRealtimePositionMs() > 15_000L) {
             pauseEstablishedSong(song)
             return
@@ -1654,6 +1672,7 @@ class MusicService :
                 pauseEstablishedSong(song)
                 return
             }
+            if (pauseSongWhileDownloading(song)) return
             player.finishInterruptedPlayback(failedPlaybackInstanceId, failure.playbackPositionMs)
             if (shouldAdvanceAfterPlaybackFailure(
                     player.wantsPlayback,
@@ -1959,6 +1978,7 @@ class MusicService :
                 pauseEstablishedSong(song)
                 return
             }
+            if (pauseSongWhileDownloading(song)) return
             player.finishInterruptedPlayback(failedPlaybackInstanceId, player.getRealtimePositionMs())
             streamRecoveryBudget = null
             if (shouldAdvanceAfterPlaybackFailure(

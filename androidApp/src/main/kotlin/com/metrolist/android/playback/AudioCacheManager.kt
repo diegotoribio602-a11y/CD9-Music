@@ -888,10 +888,13 @@ class AudioCacheManager(
         song: SongItem,
         resource: PlaybackResource,
         control: AudioDownloadControl? = null,
+        renewDirectResource: (suspend (PlaybackResource) -> PlaybackResource?)? = null,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit = { _, _ -> },
     ) = withContext(Dispatchers.IO) {
         requireDownloadableAudioResource(resource)
-        storageLock.song(song.id) { storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress) }
+        storageLock.song(song.id) {
+            storeAudioFile(song, resource, KIND_DOWNLOAD, control, onProgress, renewDirectResource = renewDirectResource)
+        }
     }
 
     @OptIn(ExperimentalCoilApi::class)
@@ -905,6 +908,7 @@ class AudioCacheManager(
         sabrCapture: SabrInputStream.CompleteCapture? = null,
         allowSabrDownload: Boolean = true,
         cacheMayPublish: () -> Boolean = { true },
+        renewDirectResource: (suspend (PlaybackResource) -> PlaybackResource?)? = null,
     ) {
         val existing = database.dao().cachedAudio(song.id)
         if (existing?.kind == kind && audioAvailable(existing.filePath)) {
@@ -967,13 +971,28 @@ class AudioCacheManager(
                             downloadWithRangeFallback(
                                 control = control,
                                 range = {
-                                    if (kind == KIND_DOWNLOAD || (resource.useRangeChunks && resource.contentLengthBytes != null)) {
+                                    if (kind == KIND_DOWNLOAD && renewDirectResource != null) {
+                                        // Sequential ranges with resume-on-cut
+                                        // (below) instead of parallel ranges:
+                                        // one worker also leaves bandwidth for
+                                        // the song that is playing.
+                                        null
+                                    } else if (kind == KIND_DOWNLOAD || (resource.useRangeChunks && resource.contentLengthBytes != null)) {
                                         downloadWithRanges(resource, tempFile, control, onProgress)
                                     } else {
                                         null
                                     }
                                 },
-                                single = { downloadDirectFallback(resource, tempFile, control, onProgress, maxBytes) },
+                                single = {
+                                    downloadDirectFallback(
+                                        resource,
+                                        tempFile,
+                                        control,
+                                        onProgress,
+                                        maxBytes,
+                                        if (kind == KIND_DOWNLOAD) renewDirectResource else null,
+                                    )
+                                },
                                 onRangeFailure = {
                                     Timber.tag(TAG).w(it, "parallel range download failed, falling back to sequential ranges")
                                 },
@@ -1295,10 +1314,11 @@ class AudioCacheManager(
         control: AudioDownloadControl?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
         maxBytes: Long,
+        renewDirectResource: (suspend (PlaybackResource) -> PlaybackResource?)? = null,
     ): String {
         val sequentialFailure =
             try {
-                downloadSequentialRanges(resource, tempFile, control, onProgress, maxBytes)?.let { return it }
+                downloadSequentialRanges(resource, tempFile, control, onProgress, maxBytes, renewDirectResource)?.let { return it }
                 null
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1319,7 +1339,10 @@ class AudioCacheManager(
         control: AudioDownloadControl?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
         maxBytes: Long,
+        renewDirectResource: (suspend (PlaybackResource) -> PlaybackResource?)? = null,
     ): String? {
+        var currentResource = resource
+        var renewals = 0
         val probe = if (resource.contentLengthBytes == null) probeRange(resource, control) else null
         val totalBytes = resource.contentLengthBytes ?: probe?.totalBytes ?: return null
         if (totalBytes <= 0L) return null
@@ -1346,7 +1369,7 @@ class AudioCacheManager(
                     try {
                         val (bytes, type) =
                             withCancellableAudioCall(
-                                client.newCall(buildRequest(resource, "bytes=$start-$end")),
+                                client.newCall(buildRequest(currentResource, "bytes=$start-$end")),
                                 control,
                             ) { response ->
                                 if (response.code != 206) throw DownloadHttpStatusException(response.code)
@@ -1381,8 +1404,39 @@ class AudioCacheManager(
                         output.write(bytes)
                         if (mimeType == null) mimeType = type
                         break
-                    } catch (error: IOException) {
+                    } catch (error: Exception) {
+                        if (error is CancellationException) throw error
                         currentCoroutineContext().ensureActive()
+                        val linkCut =
+                            (error is DownloadHttpStatusException &&
+                                error.playbackHttpStatusCode in setOf(401, 403, 410)) ||
+                                error.message?.contains("Incomplete range") == true
+                        if (linkCut && renewDirectResource != null && renewals < 12 &&
+                            control?.isCancelled != true
+                        ) {
+                            renewals++
+                            val fresh =
+                                try {
+                                    renewDirectResource(currentResource)
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (renewFailure: Exception) {
+                                    Timber.tag(TAG).w(renewFailure, "direct download renewal failed")
+                                    null
+                                }
+                            if (fresh != null && !fresh.isSabr && fresh.isDirectFile &&
+                                (fresh.contentLengthBytes == null || fresh.contentLengthBytes == totalBytes) &&
+                                (fresh.itag == null || currentResource.itag == null || fresh.itag == currentResource.itag)
+                            ) {
+                                // Resume from the same byte with a fresh
+                                // link instead of restarting and being cut
+                                // at the same place.
+                                currentResource = fresh
+                                nextChunkBytes = minOf(MIN_RANGE_CHUNK_BYTES, maxChunkBytes)
+                                continue
+                            }
+                        }
+                        if (error !is IOException) throw error
                         if (error is DownloadHttpStatusException || control?.isCancelled == true ||
                             attempts >= MAX_RANGE_ATTEMPTS || error is ProtocolException ||
                             error is SSLHandshakeException || error is SSLPeerUnverifiedException ||

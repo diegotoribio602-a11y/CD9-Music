@@ -28,6 +28,7 @@ interface StreamResolver {
         refresh: Boolean = false,
         excludedProfiles: Set<String> = emptySet(),
         requireTokenizedStream: Boolean = false,
+        download: Boolean = false,
     ): PlaybackResource =
         if (refresh) refresh(videoId, hints, audioQuality, sourceSong) else resolve(videoId, hints, audioQuality, sourceSong)
 

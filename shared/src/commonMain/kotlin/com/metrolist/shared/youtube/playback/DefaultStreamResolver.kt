@@ -103,8 +103,8 @@ class DefaultStreamResolver(
         // attestation challenge). Playback may fall back to a tokenless
         // profile after 20 s and renew later, but a download needs the
         // complete file, so tokenized downloads wait for the token.
-        private const val TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS = 90_000L
-        private const val TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS = 120_000L
+        private const val TOKENIZED_DOWNLOAD_PREFERRED_TIMEOUT_MS = 45_000L
+        private const val TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS = 60_000L
         private const val MAX_ALTERNATE_TRACK_ATTEMPTS = 6
         // Every tokenless (__nopo) profile can be cut by YouTube after roughly a
         // minute, not only VISIONOS: defer them all behind tokenized profiles.
@@ -120,6 +120,7 @@ class DefaultStreamResolver(
         val networkScope: String,
         val excludedProfiles: Set<String>,
         val requireTokenizedStream: Boolean,
+        val download: Boolean,
         val sourceDurationSeconds: Long?,
         val sourceIsLive: Boolean,
     )
@@ -257,6 +258,7 @@ class DefaultStreamResolver(
         refresh: Boolean,
         excludedProfiles: Set<String>,
         requireTokenizedStream: Boolean,
+        download: Boolean,
     ): PlaybackResource =
         resolveInternal(
             videoId,
@@ -267,6 +269,7 @@ class DefaultStreamResolver(
             preferLocal = false,
             excludedProfiles = excludedProfiles,
             requireTokenizedStream = requireTokenizedStream,
+            download = download,
         )
 
     override suspend fun reportPlaybackFailure(
@@ -382,6 +385,7 @@ class DefaultStreamResolver(
         preferLocal: Boolean = true,
         excludedProfiles: Set<String> = emptySet(),
         requireTokenizedStream: Boolean = false,
+        download: Boolean = false,
     ): PlaybackResource =
         withTimeoutOrNull(
             (if (requireTokenizedStream) maxOf(resolveTimeoutMs, TOKENIZED_DOWNLOAD_RESOLVE_TIMEOUT_MS) else resolveTimeoutMs)
@@ -401,6 +405,7 @@ class DefaultStreamResolver(
                             preferLocal,
                             excludedProfiles,
                             requireTokenizedStream,
+                            download,
                         )
                 } catch (error: ResolutionInvalidatedException) {
                     currentCoroutineContext().ensureActive()
@@ -429,6 +434,7 @@ class DefaultStreamResolver(
         preferLocal: Boolean,
         excludedProfiles: Set<String>,
         requireTokenizedStream: Boolean,
+        download: Boolean,
     ): PlaybackResource {
         val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
         val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
@@ -449,6 +455,7 @@ class DefaultStreamResolver(
                 scope.cacheScope(),
                 excludedProfiles,
                 requireTokenizedStream,
+                download,
                 sourceSong?.duration?.takeIf { it > 0L },
                 sourceSong?.isLive == true,
             )
@@ -511,7 +518,10 @@ class DefaultStreamResolver(
                     }
                     flightMap.remove(key)
                 }
-                if (refresh) {
+                if (refresh && !download) {
+                    // A download refresh must never invalidate the playing
+                    // song's cached stream or resolution flights: doing so
+                    // can stop/remove the song Diego is listening to.
                     resourceCache.keys.removeAll { it.videoId == videoId }
                     videoGenerations[videoId] = (videoGenerations[videoId] ?: 0L) + 1L
                 }
@@ -537,6 +547,7 @@ class DefaultStreamResolver(
                         sessionIdentityFingerprint,
                         nowMs,
                         requireTokenizedStream,
+                        download,
                     )
                 }
             flight.deferred.invokeOnCompletion { job.cancel() }
@@ -568,6 +579,7 @@ class DefaultStreamResolver(
         sessionIdentityFingerprint: String,
         nowMs: Long,
         requireTokenizedStream: Boolean,
+        download: Boolean,
     ) {
         try {
             val resource =
@@ -588,6 +600,7 @@ class DefaultStreamResolver(
                                 sessionFingerprint,
                                 key.excludedProfiles,
                                 requireTokenizedStream,
+                                download,
                             )
                         }
                     } catch (error: TimeoutCancellationException) {
@@ -710,6 +723,7 @@ class DefaultStreamResolver(
         sessionFingerprint: String,
         excludedProfiles: Set<String>,
         requireTokenizedStream: Boolean,
+        download: Boolean,
     ): PlaybackResource {
         val startTime = Clock.System.now().toEpochMilliseconds()
         val failureKey = FailureKey(videoId, sessionFingerprint, networkState().cacheScope())
@@ -959,6 +973,7 @@ class DefaultStreamResolver(
                     StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
                     StreamResolveException.Reason.NO_PLAYABLE_STREAM,
                     StreamResolveException.Reason.UNKNOWN,
+                    StreamResolveException.Reason.NETWORK,
                 )
             ) {
                 return null
@@ -1179,7 +1194,9 @@ class DefaultStreamResolver(
                 musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
                 musicVideoPositionMap = counterpartPositionMap.takeIf { extractVideoId != videoId },
                 onSabrAttestationPending =
-                    if (stream.sabrBootstrap != null) {
+                    if (stream.sabrBootstrap != null && !download) {
+                        // Downloads never report playback failures: that
+                        // cancels resolution flights for the playing song.
                         {
                             resolverScope.launch(start = CoroutineStart.UNDISPATCHED) {
                                 if (playbackSessionFingerprint() == resourceSessionFingerprint) {

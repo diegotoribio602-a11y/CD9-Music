@@ -50,7 +50,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -308,6 +310,28 @@ class SongDownloadManager(
                 }
                 showAggregateNotification(force = true)
                 transferStarted = true
+                val announcedPercents = mutableSetOf<Int>()
+                val watchdog =
+                    workerScope.launch {
+                        // A token can take a while to prepare. Say so plainly
+                        // instead of leaving only "Descargando" with no sign
+                        // of life, which feels frozen with a screen reader.
+                        var waits = 0
+                        while (true) {
+                            delay(25_000L)
+                            if (task.control.isCancelled || task.downloadedBytes > 0L) break
+                            waits++
+                            if (waits > 12) break
+                            announceDownloadMessage(
+                                song,
+                                "Sigue descargando. Preparando el audio, espera un momento.",
+                                toast = false,
+                            )
+                        }
+                    }
+                try {
+                val finished =
+                    withTimeoutOrNull(DOWNLOAD_TOTAL_TIMEOUT_MS) {
                 downloadWithAlternateCopies(
                     original = song,
                     alternates = {
@@ -335,13 +359,52 @@ class SongDownloadManager(
                         song = song,
                         resource = resource,
                         control = task.control,
+                        renewDirectResource = { failed ->
+                            // A direct link cut mid-file resumes from the
+                            // byte where it stopped with a fresh link
+                            // (tokenless allowed), instead of starting over
+                            // and being cut at the same place forever.
+                            resolve(
+                                candidate,
+                                DownloadResourceAttempt(
+                                    refresh = true,
+                                    preferSabr = false,
+                                    allowSabr = false,
+                                    excludedProfiles = setOf(failed.profileId),
+                                    requireTokenizedStream = false,
+                                ),
+                            )
+                        },
                     ) { downloadedBytes, totalBytes ->
                         task.downloadedBytes = downloadedBytes
                         task.totalBytes = totalBytes
                         publishProgress(task)
                         showAggregateNotification()
+                        val percent =
+                            totalBytes?.takeIf { it > 0L }?.let {
+                                ((downloadedBytes * 100L) / it).toInt().coerceIn(0, 100)
+                            }
+                        val milestone = percent?.let { (it / 25) * 25 }
+                        if (milestone != null && milestone in 25..75 && announcedPercents.add(milestone)) {
+                            workerScope.launch {
+                                announceDownloadMessage(
+                                    song,
+                                    "Descargando, $milestone por ciento.",
+                                    toast = false,
+                                )
+                            }
+                        }
                     }
                 }
+                }
+                    }
+                if (finished == null && !task.control.isCancelled) {
+                    throw DownloadTransferException(
+                        IncompleteAudioDownloadException("Download did not finish in time"),
+                    )
+                }
+                } finally {
+                    watchdog.cancel()
                 }
                 synchronized(queueLock) {
                     if (!task.control.isCancelled) {
@@ -355,6 +418,9 @@ class SongDownloadManager(
                         }
                     }
                     showAggregateNotification(force = true)
+                }
+                if (!task.control.isCancelled) {
+                    announceDownloadMessage(song, "Descarga completa.", toast = true)
                 }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
@@ -534,11 +600,15 @@ class SongDownloadManager(
             sourceSong = song,
             refresh = attempt.refresh,
             excludedProfiles = attempt.excludedProfiles,
-            // A download needs the complete file. Tokenless (__nopo)
-            // streams can start and then be cut by YouTube, so they are
-            // never an acceptable download source; wait for a tokenized
-            // (poToken) profile instead, as iMusic/YMusic does.
-            requireTokenizedStream = true,
+            // Prefer a tokenized (poToken) link, as iMusic/YMusic does:
+            // tokenless (__nopo) links can be cut mid-file. But if no
+            // tokenized link can be prepared, the later strategies allow
+            // tokenless links WITH renewal chaining (SABR renewal and
+            // direct-range resume), which still delivers the complete
+            // file. Token-only with no fallback left downloads stuck on
+            // "Descargando" and then failing.
+            requireTokenizedStream = attempt.requireTokenizedStream,
+            download = true,
         )
     }
 
@@ -548,6 +618,40 @@ class SongDownloadManager(
      * song did not save. Announce the failure plainly, with the song title,
      * whichever entry point started the download.
      */
+    internal suspend fun announceDownloadMessage(
+        song: SongItem,
+        message: String,
+        toast: Boolean,
+    ) {
+        try {
+            val title = song.title.trim()
+            val full =
+                when {
+                    title.isBlank() -> message
+                    message.startsWith("Descarga completa") -> "Descarga completa: «$title»."
+                    message.startsWith("Sigue descargando") -> "Sigue descargando «$title». Preparando el audio, espera un momento."
+                    message.startsWith("Descargando,") -> "Descargando «$title», " + message.removePrefix("Descargando, ")
+                    else -> message
+                }
+            withContext(Dispatchers.Main) {
+                if (toast) Toast.makeText(context, full, Toast.LENGTH_LONG).show()
+                val accessibilityManager =
+                    context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+                if (accessibilityManager?.isEnabled == true) {
+                    val event = AccessibilityEvent.obtain(AccessibilityEvent.TYPE_ANNOUNCEMENT)
+                    event.className = SongDownloadManager::class.java.name
+                    event.packageName = context.packageName
+                    event.text.add(full)
+                    accessibilityManager.sendAccessibilityEvent(event)
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "could not announce download message songId=%s", song.id)
+        }
+    }
+
     private suspend fun announceDownloadFailure(
         song: SongItem,
         failureCode: DownloadFailureCode,
@@ -735,6 +839,7 @@ class SongDownloadManager(
         private const val TAG = "SongDownloadManager"
         private const val NOTIFICATION_THROTTLE_MS = 5_000L
         private const val PROGRESS_UPDATE_THROTTLE_MS = 5_000L
+        private const val DOWNLOAD_TOTAL_TIMEOUT_MS = 10L * 60L * 1000L
         private var lastNotificationAt = 0L
     }
 }
@@ -769,6 +874,7 @@ internal data class DownloadResourceAttempt(
     val preferSabr: Boolean,
     val allowSabr: Boolean,
     val excludedProfiles: Set<String> = emptySet(),
+    val requireTokenizedStream: Boolean = true,
 )
 
 internal val DOWNLOAD_RESOURCE_STRATEGIES =
@@ -776,7 +882,11 @@ internal val DOWNLOAD_RESOURCE_STRATEGIES =
         DownloadResourceAttempt(refresh = false, preferSabr = false, allowSabr = true),
         DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true),
         DownloadResourceAttempt(refresh = true, preferSabr = false, allowSabr = false),
-        DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true),
+        // Tokenless fallback WITH renewal chaining (SABR renewal / direct
+        // resume), so the complete file still arrives when no tokenized
+        // link can be prepared on this phone.
+        DownloadResourceAttempt(refresh = true, preferSabr = true, allowSabr = true, requireTokenizedStream = false),
+        DownloadResourceAttempt(refresh = true, preferSabr = false, allowSabr = false, requireTokenizedStream = false),
     )
 
 internal suspend fun <T : Any> downloadWithResourceRefresh(
@@ -788,7 +898,15 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
 ) {
     var lastFailure: Exception? = null
     val failedProfiles = mutableSetOf<String>()
+    var tokenizedResolveFailed = false
+    var tokenlessResolveFailed = false
     for (strategy in DOWNLOAD_RESOURCE_STRATEGIES) {
+        // If resolving a tokenized link already failed, repeating the same
+        // long token wait for the other tokenized transports only leaves
+        // "Descargando" stuck; go straight to the tokenless-with-renewal
+        // strategies. Same for a failed tokenless resolve.
+        if (strategy.requireTokenizedStream && tokenizedResolveFailed) continue
+        if (!strategy.requireTokenizedStream && tokenlessResolveFailed) continue
         val attempt = strategy.copy(excludedProfiles = failedProfiles.toSet())
         val resource =
             try {
@@ -798,6 +916,11 @@ internal suspend fun <T : Any> downloadWithResourceRefresh(
             } catch (e: Exception) {
                 if (isCancelled()) throw e
                 lastFailure = e
+                if (strategy.requireTokenizedStream) {
+                    tokenizedResolveFailed = true
+                } else {
+                    tokenlessResolveFailed = true
+                }
                 continue
             }
         try {
@@ -879,6 +1002,7 @@ internal fun downloadFailureMayBeCopySpecific(error: Throwable): Boolean {
                 StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
                 StreamResolveException.Reason.NO_PLAYABLE_STREAM,
                 StreamResolveException.Reason.UNKNOWN,
+                StreamResolveException.Reason.NETWORK,
             ))
     }
 }

@@ -70,7 +70,12 @@ suspend fun downloadSabrAudio(
                     ).withStreamCapabilities(allowHls = false, allowSabr = true, allowBoundedRange = true),
                     quality,
                     refresh = true,
-                    requireTokenizedStream = true,
+                    // Renewal chaining is how a tokenless SABR stream
+                    // delivers the complete file: each fresh link continues
+                    // where the cut one stopped. Requiring a token here
+                    // made the renewal fail and the download never finish.
+                    requireTokenizedStream = false,
+                    download = true,
                 )
             },
         )
