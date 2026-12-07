@@ -18,6 +18,8 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.youtube.logging.YtLogger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -357,6 +359,37 @@ class MusicVideoResolver(
         val match = MusicVideoMatcher.findBestTrackMatch(video, page.items)
         return if (match != null && match.id != video.id) MusicTrackResult.Found(match) else MusicTrackResult.NotFound
     }
+
+    /**
+     * Another copy of the same song (different videoId) for when the selected
+     * copy cannot be resolved at all, e.g. an explicit/age-gated album track
+     * rejected by every playback profile. One search, strict matching in
+     * [MusicVideoMatcher.findAlternateTrackMatch]; null when nothing safe fits.
+     */
+    suspend fun resolveAlternateTrack(song: SongItem): SongItem? = resolveAlternateTracks(song).firstOrNull()
+
+    /**
+     * Ranked alternate copies from both song and video search. Video search
+     * matters as a guest: every explicit album (ATV) copy can be age-gated
+     * without an account while the official/clean video still plays.
+     */
+    suspend fun resolveAlternateTracks(song: SongItem): List<SongItem> =
+        coroutineScope {
+            val query = buildTrackSearchQuery(song)
+            suspend fun searchOrEmpty(filter: SearchFilter): List<YTItem> =
+                try {
+                    val page = search(query, filter)
+                    if (page.onlineSearchFailed) emptyList() else page.items
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    YtLogger.w(TAG, "alternate track search failed type=${e::class.simpleName ?: "unknown"}")
+                    emptyList()
+                }
+            val songs = async { searchOrEmpty(SearchFilter.SONG) }
+            val videos = async { searchOrEmpty(SearchFilter.VIDEO) }
+            MusicVideoMatcher.findAlternateTrackMatches(song, songs.await() + videos.await())
+        }
 
     suspend fun evictMapping(song: SongItem) {
         cacheMutex.withLock {

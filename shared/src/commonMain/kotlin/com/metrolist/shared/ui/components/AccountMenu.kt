@@ -478,10 +478,10 @@ private fun AccountMenuHero(
         if (isSignedIn) {
             accountName?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.account_user_icon)
         } else {
-            stringResource(Res.string.account_sign_in)
+            "Iniciar sesión con Google"
         }
     val subtitle = accountSubtitle?.takeIf { isSignedIn && it.isNotBlank() }
-    val avatarAction = stringResource(if (isSignedIn) Res.string.switch_youtube_channel else Res.string.account_sign_in)
+    val avatarAction = if (isSignedIn) stringResource(Res.string.switch_youtube_channel) else "Iniciar sesión con Google"
     val avatarDescription = stringResource(Res.string.account_user_icon)
 
     Row(

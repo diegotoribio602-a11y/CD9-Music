@@ -47,6 +47,150 @@ object MusicVideoMatcher {
         )
     }
 
+    /**
+     * Finds another copy of the same song (different videoId) to play when the
+     * selected copy cannot be resolved, e.g. an explicit/age-gated album track
+     * that every playback profile rejects while the same song on another album
+     * (or the official audio) plays fine. Strict on purpose: same core title,
+     * same artist, duration within [ALTERNATE_DURATION_TOLERANCE_SECONDS] when
+     * both durations are known, never live/podcast/uploaded/local. An explicit
+     * source prefers an explicit alternate (a clean one is only a last resort
+     * so the song still plays); a clean source never gets an explicit alternate.
+     */
+    fun findAlternateTrackMatch(
+        source: SongItem,
+        candidates: List<YTItem>,
+    ): SongItem? = findAlternateTrackMatches(source, candidates).firstOrNull()
+
+    /**
+     * Ranked alternate copies. More than one matters: as a guest every
+     * explicit ATV copy can be age-gated while a clean copy or the official
+     * video of the same song still plays, so the resolver must be able to
+     * fall through the list instead of giving up after the first copy.
+     */
+    fun findAlternateTrackMatches(
+        source: SongItem,
+        candidates: List<YTItem>,
+    ): List<SongItem> {
+        val sourceTitle = cleanCoreTitle(source.title)
+        if (sourceTitle.isBlank()) return emptyList()
+        val sourceArtistIds = source.artists.mapNotNull { it.id }.toSet()
+        val sourceArtistNames =
+            source.artists
+                .map { normalizeName(it.name) }
+                .filter { it.isNotBlank() }
+                .toSet()
+        val sourceDuration = source.duration?.takeIf { it > 0L }
+        val eligible =
+            candidates.filterIsInstance<SongItem>().filter { candidate ->
+                candidate.id != source.id &&
+                    !candidate.isLocal &&
+                    !candidate.isUploaded &&
+                    candidate.podcastId == null &&
+                    candidate.musicVideoType?.contains("LIVE", ignoreCase = true) != true &&
+                    alternateTitleMatches(source, candidate, sourceArtistNames) &&
+                    (source.isExplicit || !candidate.isExplicit) &&
+                    alternateArtistMatches(candidate, source, sourceArtistIds, sourceArtistNames) &&
+                    alternateDurationCompatible(sourceDuration, candidate.duration)
+            }
+        return eligible
+            .distinctBy { it.id }
+            .sortedWith(
+                compareBy<SongItem> { if (it.isExplicit == source.isExplicit) 0 else 1 }
+                    .thenBy { alternateTypeRank(it) }
+                    .thenBy { candidate ->
+                        val candidateDuration = candidate.duration?.takeIf { it > 0L }
+                        if (sourceDuration != null && candidateDuration != null) {
+                            abs(sourceDuration - candidateDuration)
+                        } else {
+                            Long.MAX_VALUE
+                        }
+                    },
+            )
+    }
+
+    /**
+     * Same core title, treating a censored word as the same word:
+     * "Just Don't Give a F**k" (how some albums list it) must match
+     * "Just Don't Give a Fuck" and vice versa. A masked token only matches
+     * a word of the same length whose visible letters agree.
+     */
+    private fun alternateTitleMatches(
+        source: SongItem,
+        candidate: SongItem,
+        sourceArtistNames: Set<String>,
+    ): Boolean {
+        val candidateTitle = stripArtistPrefix(candidate.title, sourceArtistNames)
+        if (cleanCoreTitle(candidateTitle) == cleanCoreTitle(source.title)) return true
+        val sourceTokens = maskedTitleTokens(source.title)
+        val candidateTokens = maskedTitleTokens(candidateTitle)
+        if (sourceTokens.isEmpty() || sourceTokens.size != candidateTokens.size) return false
+        return sourceTokens.zip(candidateTokens).all { (a, b) -> maskedTokenMatches(a, b) }
+    }
+
+    private fun maskedTitleTokens(title: String): List<String> {
+        val withoutBracketDecorators = title.replace(BRACKETED_DECORATOR_PATTERN, " ").trim()
+        val withoutDecorators = withoutBracketDecorators.replace(DECORATOR_PATTERN, " ").trim()
+        val cleaned = withoutDecorators.ifBlank { withoutBracketDecorators.ifBlank { title } }
+        return cleaned
+            .lowercase()
+            .split(Regex("""[^\p{L}\p{M}\p{N}*]+"""))
+            .filter { it.isNotBlank() }
+    }
+
+    private fun maskedTokenMatches(
+        a: String,
+        b: String,
+    ): Boolean {
+        if (a == b) return true
+        if ('*' !in a && '*' !in b) return false
+        if (a.length != b.length) return false
+        return a.indices.all { index -> a[index] == '*' || b[index] == '*' || a[index] == b[index] }
+    }
+
+    private fun alternateArtistMatches(
+        candidate: SongItem,
+        source: SongItem,
+        sourceArtistIds: Set<String>,
+        sourceArtistNames: Set<String>,
+    ): Boolean {
+        val candidateNames = candidate.artists.map { normalizeName(it.name) }.filter { it.isNotBlank() }
+        // CD9 Music is CD9-only: when the selected song is CD9's
+        // (or artist metadata is missing), the alternate copy must be
+        // CD9's too, never a same-title song by a featured/other artist.
+        if (sourceArtistNames.isEmpty() || "cd9" in sourceArtistNames) {
+            val cd9Ids =
+                source.artists
+                    .filter { normalizeName(it.name) == "cd9" }
+                    .mapNotNull { it.id }
+                    .toSet()
+            return candidateNames.any { it == "cd9" } || candidate.sharesArtistId(cd9Ids)
+        }
+        if (candidate.sharesArtistId(sourceArtistIds)) return true
+        return candidateNames.any { it in sourceArtistNames }
+    }
+
+    private fun alternateDurationCompatible(
+        sourceDuration: Long?,
+        candidateDuration: Long?,
+    ): Boolean {
+        val candidate = candidateDuration?.takeIf { it > 0L } ?: return true
+        if (sourceDuration == null) return true
+        return abs(sourceDuration - candidate) <= ALTERNATE_DURATION_TOLERANCE_SECONDS
+    }
+
+    private fun alternateTypeRank(candidate: SongItem): Int =
+        when {
+            parseMusicVideoType(candidate.musicVideoType) == MusicVideoType.ATV -> 0
+            candidate.isOfficialMusicVideo -> 1
+            !candidate.isVideoSong -> 2
+            else -> 3
+        }
+
+    // The official video of a song is often ~13 s shorter than the album
+    // track; 10 s excluded it as a guest-playable alternate copy.
+    private const val ALTERNATE_DURATION_TOLERANCE_SECONDS = 20L
+
     fun findBestMatch(
         track: SongItem,
         candidates: List<YTItem>,

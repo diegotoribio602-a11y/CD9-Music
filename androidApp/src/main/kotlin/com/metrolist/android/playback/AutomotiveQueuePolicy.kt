@@ -64,12 +64,29 @@ internal suspend fun nextOfflineQueueIndex(
     return indices.firstOrNull { isPlayable(songs[it]) }
 }
 
-internal fun automotivePlaybackErrorCode(error: Throwable?): Int {
-    val requiresLogin =
-        generateSequence(error) { it.cause?.takeUnless { cause -> cause === it } }
-            .filterIsInstance<StreamResolveException>()
-            .any { failure -> failure.diagnostics?.attempts?.any { it.outcome == "playability:LOGIN_REQUIRED" } == true }
-    if (requiresLogin) return PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
+/**
+ * True when YouTube refused the track for want of a signed-in session:
+ * an explicit/age-gated copy as a guest, after every alternate copy has
+ * already been tried by the resolver.
+ */
+internal fun playbackNeedsSignIn(error: Throwable?): Boolean =
+    generateSequence(error) { it.cause?.takeUnless { cause -> cause === it } }
+        .filterIsInstance<StreamResolveException>()
+        .any { failure ->
+            failure.reason == StreamResolveException.Reason.AGE_RESTRICTED ||
+                failure.reason == StreamResolveException.Reason.EXPLICIT_UNSUPPORTED ||
+                failure.diagnostics?.attempts?.any {
+                    it.outcome == "playability:LOGIN_REQUIRED" ||
+                        it.outcome == "playability:AGE_CHECK_REQUIRED" ||
+                        it.outcome == "playability:AGE_VERIFICATION_REQUIRED" ||
+                        it.outcome == "playability:CONTENT_CHECK_REQUIRED"
+                } == true
+        }
+
+internal fun automotivePlaybackErrorCode(error: Throwable?, signedIn: Boolean = false): Int {
+    // A signed-in user must never be told to sign in: YouTube rejecting a
+    // copy despite the session is not an authentication-expired verdict.
+    if (!signedIn && playbackNeedsSignIn(error)) return PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
     return when (PlaybackFailureClassifier.fromThrowable(error)) {
         PlaybackFailureCategory.NETWORK -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
         PlaybackFailureCategory.TIMEOUT -> PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT

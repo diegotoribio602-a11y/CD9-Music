@@ -99,6 +99,7 @@ class DefaultStreamResolver(
         private const val DIRECT_AUDIO_TIMEOUT_MS = 10_000L
 
         private const val PREFERRED_CLIENT_TIMEOUT_MS = 20_000L
+        private const val MAX_ALTERNATE_TRACK_ATTEMPTS = 6
         // Every tokenless (__nopo) profile can be cut by YouTube after roughly a
         // minute, not only VISIONOS: defer them all behind tokenized profiles.
         private val CUTOFF_PROFILES =
@@ -149,6 +150,7 @@ class DefaultStreamResolver(
     private var networkGeneration = 0L
     private var closed = false
     private var currentNetworkScope = networkState().cacheScope()
+    private var lastSessionIdentityFingerprint: String? = null
 
     init {
         require(resolveTimeoutMs > 0L) { "Stream resolve timeout must be positive" }
@@ -400,6 +402,7 @@ class DefaultStreamResolver(
         if (preferLocal && (!hints.wantVideo || !networkState().connected) && hints.playbackClientOverrideId == null) {
             localAudioSource?.resolve(videoId, sourceSong)?.let { return it }
         }
+        syncPersistedSessionToInnerTube()
         val sessionFingerprint = playbackSessionFingerprint()
         val sessionIdentityFingerprint = playbackSessionIdentityFingerprint()
         val scope = networkState()
@@ -422,6 +425,21 @@ class DefaultStreamResolver(
             stateMutex.withLock {
                 check(!closed) { "Stream resolver is closed" }
                 pruneExpiredState(nowMs)
+                if (lastSessionIdentityFingerprint != null &&
+                    lastSessionIdentityFingerprint != sessionIdentityFingerprint
+                ) {
+                    // Sign-in (or account change) must not inherit guest-era
+                    // failures, cached streams or in-flight guest resolves.
+                    failedProfiles.clear()
+                    resourceCache.clear()
+                    (normalFlights.values + refreshFlights.values).forEach {
+                        it.deferred.cancel(ResolutionInvalidatedException("Playback session changed"))
+                    }
+                    normalFlights.clear()
+                    refreshFlights.clear()
+                    videoGenerations.clear()
+                }
+                lastSessionIdentityFingerprint = sessionIdentityFingerprint
                 if (!refresh) {
                     refreshFlights[key]
                         ?.takeIf {
@@ -673,7 +691,7 @@ class DefaultStreamResolver(
                 },
         )
 
-        val extractVideoId: String
+        var extractVideoId: String
         var counterpartSource: String? = null
         var counterpartPositionMap: CounterpartPositionMap? = null
         var extractWantVideo: Boolean = hints.wantVideo
@@ -858,6 +876,117 @@ class DefaultStreamResolver(
                     sabr?.cancel()
                 }
             }
+        // CD9 Music 1.0.14: alternate copies before giving up,
+        // for ANY song that fails resolution, not one specific title. As a
+        // guest (no account in the app) an explicit/age-gated album track
+        // can be rejected by every profile for that specific videoId, and
+        // every other explicit album copy can be rejected the same way,
+        // while a clean copy or the official video still plays. Try the
+        // ranked copies in turn, keeping the queue identity (videoId)
+        // unchanged. Never for live/podcast/uploaded, and only once per
+        // resolve, so there is no recursion. This runs right after the
+        // preferred profiles fail, before the deferred cut profiles and
+        // HLS, so it is not starved by the overall resolve timeout.
+        var alternateAttempted = false
+        suspend fun extractAlternateTrack(): ExtractedStream? {
+            if (alternateAttempted) return null
+            alternateAttempted = true
+            val song = sourceSong ?: return null
+            val resolver = musicVideoResolver ?: return null
+            if (song.isLive || song.isPodcast || song.isLocal || song.isUploaded ||
+                isUploadedType(song.musicVideoType) || hints.isLive == true || hints.isUploaded == true
+            ) {
+                return null
+            }
+            val failureReason = lastSelectionFailure?.reason
+            if (failureReason != null &&
+                failureReason !in
+                setOf(
+                    StreamResolveException.Reason.UNAVAILABLE,
+                    StreamResolveException.Reason.AGE_RESTRICTED,
+                    StreamResolveException.Reason.EXPLICIT_UNSUPPORTED,
+                    StreamResolveException.Reason.NO_PLAYABLE_STREAM,
+                    StreamResolveException.Reason.UNKNOWN,
+                )
+            ) {
+                return null
+            }
+            val alternates =
+                try {
+                    resolver.resolveAlternateTracks(song)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    YtLogger.w(TAG, "alternate track lookup failed type=${e::class.simpleName ?: "unknown"}")
+                    emptyList()
+                }
+            val rankedAlternates = alternates.take(MAX_ALTERNATE_TRACK_ATTEMPTS)
+            val cleanAlternate = alternates.firstOrNull { !it.isExplicit }
+            val alternatesToTry =
+                if (cleanAlternate != null && rankedAlternates.none { it.id == cleanAlternate.id }) {
+                    rankedAlternates.dropLast(1) + cleanAlternate
+                } else {
+                    rankedAlternates
+                }
+            for (alternate in alternatesToTry) {
+                if (alternate.id == videoId || alternate.id == extractVideoId) continue
+                val alternateHints =
+                    extractHints.copy(
+                        wantVideo = false,
+                        // The alternate copy's own explicitness, not the
+                        // selected song's: hinting a clean copy as explicit
+                        // can send it down the same login-required path.
+                        isExplicit = alternate.isExplicit,
+                        isUploaded = false,
+                        isLive = null,
+                        // Never reuse the selected copy's endpoint params;
+                        // they belong to the rejected album track.
+                        endpointParams = alternate.endpointParams,
+                    )
+
+                suspend fun attempt(exclusions: Set<String>): ExtractedStream? =
+                    try {
+                        extractor.extract(alternate.id, alternateHints, exclusions, audioQuality)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: StreamResolveException) {
+                        // Keep the original failure as the verdict if every
+                        // alternate copy fails too; never mask it.
+                        YtLogger.w(TAG, "alternate track extraction failed reason=${e.reason}")
+                        null
+                    }
+
+                // Profiles that failed for the selected copy are not excluded
+                // here: they may play this copy fine. Only the deferred
+                // tokenless cut profiles wait for the second attempt.
+                val alternateStream =
+                    attempt(deferredProfiles)
+                        ?: if (deferredProfiles.isNotEmpty()) {
+                            attempt(
+                                PlaybackClientCatalog.manifests
+                                    .flatMap { listOf("${it.id}__po", "${it.id}__nopo") }
+                                    .filterNot { it in deferredProfiles },
+                            )
+                        } else {
+                            null
+                        }
+                        ?: continue
+                extractVideoId = alternate.id
+                counterpartSource = "Alternate track"
+                counterpartPositionMap = null
+                extractWantVideo = false
+                YtLogger.d(TAG, "resolved alternate copy of the same song after the selected copy failed")
+                PlaybackEventLog.info(
+                    PlaybackEventKind.RESOLVE,
+                    "The selected copy could not be resolved, so another copy of the same song will play instead.",
+                    videoId = videoId,
+                    details = hints.toPlaybackLogDetails() + innerTube.toPlaybackSessionLogDetails(),
+                )
+                return alternateStream
+            }
+            return null
+        }
+
         var preferredTimedOut = deferredProfiles.isNotEmpty()
         val preferredStream =
             if (deferredProfiles.isEmpty()) {
@@ -878,7 +1007,7 @@ class DefaultStreamResolver(
         val preferredFailure = lastSelectionFailure
         val stream =
             (
-                preferredStream ?: if (deferredProfiles.isNotEmpty()) {
+                preferredStream ?: extractAlternateTrack() ?: if (deferredProfiles.isNotEmpty()) {
                     // Last resort only: nothing full-length was playable, so allow the
                     // deferred cut profiles rather than leaving the song silent.
                     extract(
@@ -922,6 +1051,7 @@ class DefaultStreamResolver(
                         )
                         return hlsResource
                     }
+                    extractAlternateTrack()?.let { return@run it }
                     lastSelectionFailure?.afterPreferredClients(preferredFailure, preferredTimedOut)?.let { failure ->
                         if (failure.reason == StreamResolveException.Reason.UNAVAILABLE) {
                             clientHealthTracker.forgivePlayabilityFailuresSince(startTime)
@@ -1039,6 +1169,31 @@ class DefaultStreamResolver(
             }
             extractionCooldown
         }
+    }
+
+    /**
+     * The persisted session (what Perfil shows) is the source of truth.
+     * If sign-in saved it but this process's InnerTube still carries the
+     * guest session, every playback profile would keep asking YouTube as
+     * a guest and age-gated copies would be refused as LOGIN_REQUIRED
+     * even though the user is signed in. Re-sync before resolving.
+     */
+    private fun syncPersistedSessionToInnerTube() {
+        val cookie = Settings.shared.innerTubeCookie
+        if (!cookie.contains("SAPISID") && !cookie.contains("PAPISID")) return
+        val session = innerTube.sessionSnapshot()
+        val visitorData = Settings.shared.visitorData.takeIf { it.isNotEmpty() }
+        val dataSyncId = Settings.shared.dataSyncId.takeIf { it.isNotEmpty() }
+        val authUser = Settings.shared.innerTubeAuthUser.ifBlank { "0" }
+        if (session.cookie == cookie &&
+            session.visitorData == visitorData &&
+            session.dataSyncId == dataSyncId &&
+            session.authUser == authUser
+        ) {
+            return
+        }
+        innerTube.replaceSession(cookie, visitorData, dataSyncId, authUser, useLoginForBrowse = true)
+        YtLogger.d(TAG, "persisted signed-in session synced to playback resolver")
     }
 
     private fun playbackSessionFingerprint(): String {

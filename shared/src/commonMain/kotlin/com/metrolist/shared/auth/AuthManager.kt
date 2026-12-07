@@ -9,6 +9,7 @@ import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.playlist.LibraryDeletionTracker
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalInnerTube
+import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.utils.clearWebCookies
@@ -272,8 +273,9 @@ class AuthManager {
         authUser: String,
         useLoginForBrowse: Boolean,
     ) {
-        val innerTube = GlobalInnerTube.instance
-        innerTube.replaceSession(
+        // Route through GlobalYouTube so the playback session generation
+        // advances too: guest-era resolver state must not outlive sign-in.
+        GlobalYouTube.updateSession(
             cookie = cookie,
             visitorData = visitorData.takeIf { it.isNotEmpty() },
             dataSyncId = dataSyncId.takeIf { it.isNotEmpty() },

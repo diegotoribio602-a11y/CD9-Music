@@ -70,6 +70,7 @@ import com.metrolist.innertubex.sabr.findSabrProtocolException
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.PlaylistPage
 import com.metrolist.shared.api.musicvideo.MusicVideoResolver
+import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastError
@@ -1201,7 +1202,7 @@ class MusicService :
         category: PlaybackFailureCategory = PlaybackFailureClassifier.fromThrowable(error),
         reasonOverride: String? = null,
     ) {
-        val code = automotivePlaybackErrorCode(error)
+        val code = automotivePlaybackErrorCode(error, signedIn = hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie))
         val needsLogin = code == PlaybackException.ERROR_CODE_AUTHENTICATION_EXPIRED
         player.pause()
         val extras =
@@ -1266,6 +1267,28 @@ class MusicService :
     ) {
         if (establishedPlayback || player.getRealtimePositionMs() > 15_000L) {
             pauseEstablishedSong(song)
+            return
+        }
+        // Guest + age-gated/explicit track: every alternate copy has
+        // already been tried by the resolver, so YouTube truly wants a
+        // signed-in session for this song. Pause on the SAME song and say
+        // so plainly, with the accessible path, instead of silently
+        // skipping it (Diego, 2026-12-07: no account in the app).
+        val signedIn = hasSupportedYouTubeAuthCookie(Settings.shared.innerTubeCookie)
+        if (playbackNeedsSignIn(error)) {
+            publishTerminalPlaybackError(
+                error,
+                song,
+                category,
+                reasonOverride =
+                    if (signedIn) {
+                        "YouTube rechazó esa copia aunque tu sesión está iniciada. " +
+                            "La canción queda pausada; toca reproducir para intentarlo de nuevo"
+                    } else {
+                        "YouTube pide iniciar sesión para esa canción. " +
+                            "Toca Perfil y luego Iniciar sesión con Google, y vuelve a tocar reproducir"
+                    },
+            )
             return
         }
         if (AndroidListenTogetherManager.isGuestPlaybackLocked || AndroidDeviceConnect.manager.remote.isFollowing ||
@@ -3891,7 +3914,7 @@ internal fun playbackFailureReasonSpanish(
     needsLogin: Boolean = false,
 ): String =
     when {
-        needsLogin -> "Hay que iniciar sesión en YouTube Music para seguir reproduciendo."
+        needsLogin -> "YouTube pide iniciar sesión para esa canción. Toca Perfil y luego Iniciar sesión con Google, y vuelve a tocar reproducir."
         !networkConnected -> "No hay conexión y esa canción no está descargada."
         category == PlaybackFailureCategory.NETWORK || category == PlaybackFailureCategory.TIMEOUT ->
             "La conexión se interrumpió mientras se cargaba el audio."
