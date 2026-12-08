@@ -1928,6 +1928,7 @@ fun MetrolistApp(
                                 )
                             }
                         }
+                    }
 
                     SnackbarHost(
                         hostState = snackbarHostState,
