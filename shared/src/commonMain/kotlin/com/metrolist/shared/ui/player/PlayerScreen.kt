@@ -469,7 +469,7 @@ fun PlayerScreen(
     isScreenVisible: Boolean = true,
 ) {
     val isPlayerContentVisible by remember(bottomSheetState) {
-        derivedStateOf { bottomSheetState.value > bottomSheetState.collapsedBound && !bottomSheetState.isCollapsed }
+        derivedStateOf { bottomSheetState.targetAnchor == EXPANDED_ANCHOR && !bottomSheetState.isDismissed }
     }
     val playerContentState =
         resolvePlayerContentState(
@@ -595,7 +595,7 @@ fun PlayerScreen(
         }
     }
     val isPlayerBackHandlerEnabled by remember(bottomSheetState) {
-        derivedStateOf { bottomSheetState.progress > 0.2f && !bottomSheetState.isDismissed }
+        derivedStateOf { bottomSheetState.targetAnchor == EXPANDED_ANCHOR && !bottomSheetState.isDismissed }
     }
 
     NavigationBackHandler(enabled = isPlayerBackHandlerEnabled) {

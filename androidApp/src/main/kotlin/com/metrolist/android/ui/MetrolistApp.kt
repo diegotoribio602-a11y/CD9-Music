@@ -312,7 +312,6 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
@@ -1122,15 +1121,18 @@ fun MetrolistApp(
                     val keyboardController = LocalSoftwareKeyboardController.current
                     val hapticManager = rememberMetrolistHaptics()
 
+                    // Anchor, not animated value: leaving the player must
+                    // dispose it in the same recomposition as the tap/back,
+                    // not wait for the sheet value coroutine to settle.
                     val isPlayerExpandedOrExpanding by remember(playerBottomSheetState) {
                         derivedStateOf {
-                            playerBottomSheetState.isExpanded || playerBottomSheetState.progress > 0f
+                            playerBottomSheetState.targetAnchor == EXPANDED_ANCHOR
                         }
                     }
 
                     val isInPipMode = LocalIsInPipMode.current
                     val contentObscured by remember(playerBottomSheetState) {
-                        derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded }
+                        derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.targetAnchor == EXPANDED_ANCHOR }
                     }
                     val libraryNeeded =
                         currentRoute == Screen.Library || (currentRoute is Screen.Playlist && isHistoryPlaylistId(currentRoute.id))
@@ -1145,7 +1147,7 @@ fun MetrolistApp(
                         onPauseOrDispose { AndroidListenTogetherManager.setScreenVisible(false) }
                     }
 
-                    val isPlayerExpanded = playerBottomSheetState.isExpanded
+                    val isPlayerExpanded = playerBottomSheetState.targetAnchor == EXPANDED_ANCHOR
                     var lyricsVisible by remember { mutableStateOf(false) }
                     val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
                     val hostView = LocalView.current
@@ -1386,7 +1388,7 @@ fun MetrolistApp(
 
                     Box(Modifier.fillMaxSize()) {
                         val playerHandlesBack by remember(playerBottomSheetState) {
-                            derivedStateOf { playerBottomSheetState.progress > 0.2f && !playerBottomSheetState.isDismissed }
+                            derivedStateOf { playerBottomSheetState.targetAnchor == EXPANDED_ANCHOR && !playerBottomSheetState.isDismissed }
                         }
                         val routeBackDispatcher = rememberNavigationEventDispatcherOwner(enabled = !playerHandlesBack)
                         val hostDefaults = LocalHostDefaultProvider.current
@@ -1813,165 +1815,119 @@ fun MetrolistApp(
                             }
                         }
 
-                        BottomSheet(
-                            state = playerBottomSheetState,
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .drawWithContent {
-                                        val bottomInset =
-                                            if (playerBottomSheetState.progress <= 0f) {
-                                                navigationBottomInset.toPx()
-                                            } else {
-                                                0f
+                        // CD9 player-exit fix: no full-screen BottomSheet
+                        // layer at all. The sheet kept a fillMaxSize clipped
+                        // graphics layer (plus background box and dual
+                        // collapsed/expanded composition) over the artist
+                        // page after leaving, and disposal waited on the
+                        // sheet value settling; with a screen reader the
+                        // app then stopped responding minutes later.
+                        // Render exactly one of: full player overlay, or
+                        // miniplayer. Switching anchor disposes the other
+                        // immediately. Playback itself is untouched.
+                        if (isPlayerExpandedOrExpanding && hasMedia) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .zIndex(1f),
+                            ) {
+                                val playerLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+                                PlayerScreen(
+                                    isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),
+                                    viewModel = playerViewModel,
+                                    bottomSheetState = playerBottomSheetState,
+                                    requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
+                                    onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
+                                    onLyricsVisibleChange = { lyricsVisible = it },
+                                    onClose = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        playerBottomSheetState.collapseSoft()
+                                        if (usesDirectionalNavigation) {
+                                            coroutineScope.launch {
+                                                delay(250.milliseconds)
+                                                runCatching { miniPlayerFocusRequester.requestFocus() }
                                             }
-                                        clipRect(bottom = (size.height - bottomInset).coerceAtLeast(0f)) {
-                                            this@drawWithContent.drawContent()
                                         }
-                                    }.then(
-                                        if (!isAndroidTv ||
-                                            (isLandscape && (Settings.shared.immersivePlayer || isPlayerExpandedOrExpanding))
-                                        ) {
-                                            Modifier
-                                        } else {
-                                            Modifier.windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
-                                        },
-                                    ).zIndex(
-                                        if (playerBottomSheetState.isDismissed || !shouldShowMiniPlayer || immersiveContent.value) {
-                                            -1f
-                                        } else {
-                                            1f
-                                        },
-                                    ),
-                            collapsedHeaderHeight = miniPlayerHeight,
-                            background = {
-                                if (hasMedia && !playerBottomSheetState.isCollapsed) {
-                                    Box(
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .drawBehind {
-                                                    if (!playerBackgroundOpaque || !playerBottomSheetState.isSettledExpanded) {
-                                                        drawRect(Color.Black.copy(alpha = 0.5f))
-                                                    }
-                                                },
-                                    )
-                                }
-                            },
-                            prepareDismissal = {
-                                val stopDismissedRequest = playerConnection.prepareDismissal()
-                                val onComplete: () -> Unit = {
-                                    hapticManager.perform(HapticEvent.CONFIRM)
-                                    stopDismissedRequest()
-                                }
-                                onComplete
-                            },
-                            isCollapsedContentClickable = false,
-                            // No drag settling and no preserved full
-                            // player behind the artist page: both kept
-                            // redrawing/traversing the whole player on
-                            // exit and stopped the app with a screen
-                            // reader. MiniPlayer tap expands; Back or
-                            // close collapses instantly and disposes it.
-                            isExpandable = false,
-                            isDraggableWhenCollapsed = false,
-                            preserveContentWhenCollapsed = false,
-                            morphCollapsedContainer = false,
-                            // PlayerScreen owns back (queue/lyrics/
-                            // fullscreen first, then close); a second
-                            // enabled handler here only raced it.
-                            backHandlerEnabled = false,
-                            collapsedContent = {
-                                if (shouldRenderMiniPlayer) {
-                                    MiniPlayer(
-                                        useDesktopLayout = useDesktopMiniPlayer,
-                                        onExpand = {
-                                            focusManager.clearFocus(force = true)
-                                            keyboardController?.hide()
-                                            focusPlayPauseOnPlayerExpand = false
-                                            playerBottomSheetState.expandSoft()
-                                        },
-                                        onDpadExpand = {
-                                            focusManager.clearFocus(force = true)
-                                            keyboardController?.hide()
-                                            focusPlayPauseOnPlayerExpand = true
-                                            playerBottomSheetState.expandSoft()
-                                        },
-                                        bottomSheetState = playerBottomSheetState,
-                                        cardFocusRequester = miniPlayerFocusRequester,
-                                        modifier =
-                                            Modifier
-                                                .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
-                                                .semantics {
-                                                    customActions =
-                                                        listOf(
-                                                            CustomAccessibilityAction(stopPlaybackLabel) {
-                                                                playerBottomSheetState.dismiss(playerConnection.prepareDismissal())
-                                                                true
-                                                            },
-                                                        )
-                                                }.onPreviewKeyEvent { event ->
-                                                    if (isAndroidTv && event.key == Key.DirectionUp) {
-                                                        event.type == KeyEventType.KeyUp ||
-                                                            contentFocusRequester.requestFocus(FocusDirection.Up)
-                                                    } else {
-                                                        false
-                                                    }
-                                                }.layout { measurable, constraints ->
-                                                    val start = miniPlayerRailPadding().roundToPx()
-                                                    val child = measurable.measure(constraints.offset(horizontal = -start))
-                                                    layout(child.width + start, child.height) { child.placeRelative(start, 0) }
-                                                },
-                                    )
-                                }
-                            },
-                        ) {
-                            val playerLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
-                            PlayerScreen(
-                                isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),
-                                viewModel = playerViewModel,
-                                bottomSheetState = playerBottomSheetState,
-                                requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
-                                onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
-                                onLyricsVisibleChange = { lyricsVisible = it },
-                                onClose = {
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    playerBottomSheetState.collapseSoft()
-                                    if (usesDirectionalNavigation) {
-                                        coroutineScope.launch {
-                                            delay(250.milliseconds)
-                                            runCatching { miniPlayerFocusRequester.requestFocus() }
-                                        }
-                                    }
-                                },
-                                onNavigateToAlbum = { albumId ->
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Album(albumId))
-                                },
-                                onNavigateToArtist = { artistId ->
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Artist(artistId))
-                                },
-                                onNavigateToListenTogether = {
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.ListenTogether)
-                                },
-                                onNavigateToIntegrations = {
-                                    focusManager.clearFocus(force = true)
-                                    keyboardController?.hide()
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Integrations)
-                                },
-                            )
+                                    },
+                                    onNavigateToAlbum = { albumId ->
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        playerBottomSheetState.collapseSoft()
+                                        navigator.navigate(Screen.Album(albumId))
+                                    },
+                                    onNavigateToArtist = { artistId ->
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        playerBottomSheetState.collapseSoft()
+                                        navigator.navigate(Screen.Artist(artistId))
+                                    },
+                                    onNavigateToListenTogether = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        playerBottomSheetState.collapseSoft()
+                                        navigator.navigate(Screen.ListenTogether)
+                                    },
+                                    onNavigateToIntegrations = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        playerBottomSheetState.collapseSoft()
+                                        navigator.navigate(Screen.Integrations)
+                                    },
+                                )
+                            }
+                        } else if (shouldRenderMiniPlayer && !playerBottomSheetState.isDismissed) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .zIndex(1f)
+                                        .padding(bottom = miniPlayerInsets.bottomOffset),
+                            ) {
+                                MiniPlayer(
+                                    useDesktopLayout = useDesktopMiniPlayer,
+                                    onExpand = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        focusPlayPauseOnPlayerExpand = false
+                                        playerBottomSheetState.expandSoft()
+                                    },
+                                    onDpadExpand = {
+                                        focusManager.clearFocus(force = true)
+                                        keyboardController?.hide()
+                                        focusPlayPauseOnPlayerExpand = true
+                                        playerBottomSheetState.expandSoft()
+                                    },
+                                    bottomSheetState = playerBottomSheetState,
+                                    cardFocusRequester = miniPlayerFocusRequester,
+                                    modifier =
+                                        Modifier
+                                            .windowInsetsPadding(horizontalSystemBars.only(WindowInsetsSides.Horizontal))
+                                            .semantics {
+                                                customActions =
+                                                    listOf(
+                                                        CustomAccessibilityAction(stopPlaybackLabel) {
+                                                            playerBottomSheetState.dismiss(playerConnection.prepareDismissal())
+                                                            true
+                                                        },
+                                                    )
+                                            }.onPreviewKeyEvent { event ->
+                                                if (isAndroidTv && event.key == Key.DirectionUp) {
+                                                    event.type == KeyEventType.KeyUp ||
+                                                        contentFocusRequester.requestFocus(FocusDirection.Up)
+                                                } else {
+                                                    false
+                                                }
+                                            }.layout { measurable, constraints ->
+                                                val start = miniPlayerRailPadding().roundToPx()
+                                                val child = measurable.measure(constraints.offset(horizontal = -start))
+                                                layout(child.width + start, child.height) { child.placeRelative(start, 0) }
+                                            },
+                                )
+                            }
                         }
-                    }
 
                     SnackbarHost(
                         hostState = snackbarHostState,

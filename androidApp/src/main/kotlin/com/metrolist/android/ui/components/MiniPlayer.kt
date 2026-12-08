@@ -60,7 +60,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -133,7 +132,6 @@ import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.previewThumbnailUrl
-import com.metrolist.shared.playback.interpolatePlaybackPosition
 import com.metrolist.shared.settings.MiniPlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -244,30 +242,13 @@ fun MiniPlayer(
 
             produceState(remember { positionProgress(playerConnection.currentPosition.value) }) {
                 if (!progressActive || duration <= 0L) return@produceState
-                if (isProgressAnimating) {
-                    var sampledPosition = playerConnection.currentPosition.value
-                    var sampleFrameNanos = 0L
-                    while (true) {
-                        withFrameNanos { frameNanos ->
-                            val newSample = playerConnection.currentPosition.value
-                            if (newSample != sampledPosition || sampleFrameNanos == 0L) {
-                                sampledPosition = newSample
-                                sampleFrameNanos = frameNanos
-                            }
-                            value =
-                                positionProgress(
-                                    interpolatePlaybackPosition(
-                                        sampledPositionMs = sampledPosition,
-                                        elapsedRealtimeMs = (frameNanos - sampleFrameNanos) / 1_000_000L,
-                                        playbackSpeed = interpolationSpeed,
-                                        durationMs = duration,
-                                    ),
-                                )
-                        }
-                    }
-                } else {
-                    playerConnection.currentPosition.collect { value = positionProgress(it) }
-                }
+                // No per-frame interpolation loop: it kept the main
+                // thread waking every frame for as long as the
+                // miniplayer was shown after leaving the player,
+                // competing with the screen reader until the app
+                // stopped responding. Position flow updates are
+                // enough for a progress bar.
+                playerConnection.currentPosition.collect { value = positionProgress(it) }
             }
         }
     val bufferedProgress =
