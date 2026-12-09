@@ -125,7 +125,7 @@ class App :
 
     override fun attachBaseContext(base: Context) {
         val process = currentProcessName()
-        if (process != "${base.packageName}:crash") CrashHandler.install(base)
+        if (process != "${base.packageName}:crash") CrashHandler.install(base, mainProcess = process == base.packageName)
         if (process == "${base.packageName}:crash") {
             super.attachBaseContext(base)
             return
