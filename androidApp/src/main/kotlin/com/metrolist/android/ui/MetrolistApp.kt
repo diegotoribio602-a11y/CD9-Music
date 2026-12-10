@@ -1114,6 +1114,7 @@ fun MetrolistApp(
                     // Read the sheet offset lazily so animation frames do not recompose the app root.
                     val floatingActionsBottomInset = remember { derivedStateOf { calculateFloatingActionsBottomInset() } }
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
+                    var playerClosing by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
@@ -1390,7 +1391,7 @@ fun MetrolistApp(
                         val playerHandlesBack by remember(playerBottomSheetState) {
                             derivedStateOf { playerBottomSheetState.targetAnchor == EXPANDED_ANCHOR && !playerBottomSheetState.isDismissed }
                         }
-                        val routeBackDispatcher = rememberNavigationEventDispatcherOwner(enabled = !playerHandlesBack)
+                        val routeBackDispatcher = rememberNavigationEventDispatcherOwner(enabled = true)
                         val hostDefaults = LocalHostDefaultProvider.current
                         val routeHostDefaults =
                             remember(hostDefaults, routeBackDispatcher) {
@@ -1825,7 +1826,7 @@ fun MetrolistApp(
                         // Render exactly one of: full player overlay, or
                         // miniplayer. Switching anchor disposes the other
                         // immediately. Playback itself is untouched.
-                        if (isPlayerExpandedOrExpanding && hasMedia) {
+                        if (isPlayerExpandedOrExpanding && hasMedia && !playerClosing) {
                             Box(
                                 modifier =
                                     Modifier
@@ -1841,13 +1842,23 @@ fun MetrolistApp(
                                     onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
                                     onLyricsVisibleChange = { lyricsVisible = it },
                                     onClose = {
-                                        focusManager.clearFocus(force = true)
-                                        keyboardController?.hide()
-                                        playerBottomSheetState.collapseSoft()
-                                        if (usesDirectionalNavigation) {
+                                        // Staged exit: dispose the full player in
+                                        // its own frame first, then collapse to
+                                        // restore the page underneath + miniplayer
+                                        // in the next frame. Doing disposal,
+                                        // semantics restoration and miniplayer
+                                        // composition in one frame blocked the
+                                        // main thread into an ANR on exit.
+                                        if (!playerClosing) {
+                                            playerClosing = true
                                             coroutineScope.launch {
-                                                delay(250.milliseconds)
-                                                runCatching { miniPlayerFocusRequester.requestFocus() }
+                                                withFrameNanos { }
+                                                playerBottomSheetState.collapseSoft()
+                                                playerClosing = false
+                                                if (usesDirectionalNavigation) {
+                                                    delay(250.milliseconds)
+                                                    runCatching { miniPlayerFocusRequester.requestFocus() }
+                                                }
                                             }
                                         }
                                     },
