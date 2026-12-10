@@ -2267,8 +2267,8 @@ fun PlayerScreen(
                         ) {
                             BottomSheet(
                                 state = queueSheetState,
-                                backHandlerEnabled = isPlayerBackHandlerEnabled,
-                                predictiveBack = true,
+                                backHandlerEnabled = false,
+                                predictiveBack = false,
                                 modifier = Modifier.fillMaxSize(),
                                 isDraggableWhenCollapsed = true,
                                 collapsedContentAlpha = { progress -> (1f - progress * 5f).coerceIn(0f, 1f) },
@@ -2386,7 +2386,7 @@ fun PlayerScreen(
                                                     },
                                                     modifier = Modifier.fillMaxWidth().weight(1f).then(queueFocusModifier),
                                                     nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
-                                                    backHandlerEnabled = isPlayerBackHandlerEnabled && queueHandlesBack,
+                                                    backHandlerEnabled = false,
                                                     handleDismissalBack = false,
                                                 )
                                             }
@@ -2438,8 +2438,8 @@ fun PlayerScreen(
                         ) {
                             BottomSheet(
                                 state = queueSheetState,
-                                backHandlerEnabled = isPlayerBackHandlerEnabled,
-                                predictiveBack = true,
+                                backHandlerEnabled = false,
+                                predictiveBack = false,
                                 isDraggableWhenCollapsed = false,
                                 contentAlpha = { 1f },
                                 collapsedContent = {},
@@ -2469,7 +2469,7 @@ fun PlayerScreen(
                                             },
                                             modifier = Modifier.fillMaxWidth().weight(1f).then(queueFocusModifier),
                                             nestedScrollConnection = queueSheetState.preUpPostDownNestedScrollConnection,
-                                            backHandlerEnabled = isPlayerBackHandlerEnabled,
+                                            backHandlerEnabled = false,
                                             handleDismissalBack = false,
                                         )
                                     }
